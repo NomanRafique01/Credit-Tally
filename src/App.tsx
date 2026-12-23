@@ -1,29 +1,47 @@
 import { useState } from "react";
 import appIconUrl from "./assets/app-icon.png";
-import { AccountOverviewCard } from "./components/AccountOverviewCard";
 import { NavigationIcon } from "./components/Icons";
-import { KpiStrip, type KpiMetrics } from "./components/KpiStrip";
-import { ReminderCallout } from "./components/ReminderCallout";
-import { RenewalTimelineCard, type RenewalTimelineItem } from "./components/RenewalTimelineCard";
-import { WelcomeBanner } from "./components/WelcomeBanner";
 import {
   TALLY_APP_NAME,
   TALLY_FOOTER_NAVIGATION,
   TALLY_NAVIGATION,
   type TallyNavItem,
 } from "./lib/appMetadata";
+import { useTallyData } from "./lib/useTallyData";
+import { AccountsView } from "./views/AccountsView";
+import { CalendarView } from "./views/CalendarView";
+import { DashboardView, type AccountFilter } from "./views/DashboardView";
+import { NotificationsView } from "./views/NotificationsView";
 import "./App.css";
 
 function App() {
   const [activeNav, setActiveNav] = useState<TallyNavItem>("Dashboard");
-  const reminderCount = 0;
-  const kpiMetrics: KpiMetrics = {
-    totalAccounts: 0,
-    activeAccounts: 0,
-    inactiveAccounts: 0,
-    renewedCredits: 0,
-  };
-  const timelineItems: RenewalTimelineItem[] = [];
+  const [accountsFilter, setAccountsFilter] = useState<AccountFilter>("all");
+  const {
+    profiles,
+    entries,
+    notifications,
+    summary,
+    error,
+    kpiMetrics,
+    upcomingRenewal,
+    timelineItems,
+    saveProfile,
+    toggleArchiveProfile,
+    saveEntry,
+    logUsage,
+    resetEntry,
+    removeEntry,
+    ackNotification,
+  } = useTallyData();
+
+  const reminderCount = summary.upcoming_count + summary.overdue_count;
+  const isDashboard = activeNav === "Dashboard";
+
+  function openAccounts(filter: AccountFilter = "all") {
+    setAccountsFilter(filter);
+    setActiveNav("Accounts");
+  }
 
   return (
     <div className="app-shell">
@@ -80,31 +98,57 @@ function App() {
       </aside>
 
       <div className="main-column">
-        <main className="workspace">
-          <WelcomeBanner />
+        <main className={`workspace${isDashboard ? "" : " workspace-scrollable"}`}>
+          {error ? (
+            <div className="ipc-error-banner" role="alert">
+              {error}
+            </div>
+          ) : null}
 
-          <KpiStrip
-            metrics={kpiMetrics}
-            onSelectFilter={() => {
-              setActiveNav("Accounts");
-            }}
-          />
-
-          <ReminderCallout
-            upcoming={null}
-            onViewDetails={() => {
-              setActiveNav("Accounts");
-            }}
-          />
-
-          <div className="dashboard-split">
-            <AccountOverviewCard
-              activeAccounts={kpiMetrics.activeAccounts}
-              inactiveAccounts={kpiMetrics.inactiveAccounts}
-              onViewAll={() => setActiveNav("Accounts")}
+          {activeNav === "Dashboard" ? (
+            <DashboardView
+              kpiMetrics={kpiMetrics}
+              upcomingRenewal={upcomingRenewal}
+              timelineItems={timelineItems}
+              onNavigateAccounts={openAccounts}
+              onNavigateCalendar={() => setActiveNav("Calendar")}
             />
-            <RenewalTimelineCard items={timelineItems} onViewCalendar={() => setActiveNav("Calendar")} />
-          </div>
+          ) : activeNav === "Accounts" || activeNav === "Profiles" ? (
+            <AccountsView
+              profiles={profiles}
+              entries={entries}
+              filter={activeNav === "Profiles" ? "all" : accountsFilter}
+              onFilterChange={setAccountsFilter}
+              onSaveProfile={saveProfile}
+              onToggleArchiveProfile={toggleArchiveProfile}
+              onSaveEntry={saveEntry}
+              onLogUsage={logUsage}
+              onResetEntry={resetEntry}
+              onDeleteEntry={removeEntry}
+            />
+          ) : activeNav === "Calendar" ? (
+            <CalendarView profiles={profiles} entries={entries} onResetEntry={resetEntry} />
+          ) : activeNav === "Reminders" ? (
+            <NotificationsView
+              profiles={profiles}
+              entries={entries}
+              notifications={notifications}
+              onAcknowledge={ackNotification}
+              onResetEntry={resetEntry}
+            />
+          ) : (
+            <section className="empty-state-card">
+              <h1>{activeNav}</h1>
+              <p>
+                {activeNav === "Settings" || activeNav === "Reports"
+                  ? "Local backup, export, and notification preferences are scheduled for Phase 6."
+                  : `${TALLY_APP_NAME} — Local-first credit and renewal tracker.`}
+              </p>
+              <button type="button" className="btn-primary" onClick={() => setActiveNav("Dashboard")}>
+                Back to Dashboard
+              </button>
+            </section>
+          )}
         </main>
       </div>
     </div>
