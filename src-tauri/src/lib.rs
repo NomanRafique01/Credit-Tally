@@ -1,6 +1,9 @@
+pub mod commands;
 pub mod db;
+pub mod scheduler;
 
 use db::Database;
+use scheduler::SchedulerSignal;
 use serde::Serialize;
 use tauri::{LogicalSize, Manager, Size};
 
@@ -47,6 +50,7 @@ pub fn compute_clamped_logical_size(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             let data_dir = app
                 .path()
@@ -55,6 +59,10 @@ pub fn run() {
             let database = Database::open(&data_dir.join("credit-tally.db"))
                 .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
             app.manage(database);
+
+            let signal = SchedulerSignal::new();
+            app.manage(signal.clone());
+            scheduler::spawn_scheduler(app.handle().clone(), signal);
 
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.set_icon(tauri::include_image!("icons/icon.png"));
@@ -69,7 +77,25 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![app_info])
+        .invoke_handler(tauri::generate_handler![
+            app_info,
+            commands::get_dashboard_summary,
+            commands::list_profiles,
+            commands::create_profile,
+            commands::update_profile,
+            commands::archive_profile,
+            commands::list_credit_entries,
+            commands::upsert_credit_entry,
+            commands::adjust_usage,
+            commands::reset_credit_entry,
+            commands::delete_credit_entry,
+            commands::get_settings,
+            commands::update_settings,
+            commands::list_reminder_rules,
+            commands::upsert_reminder_rule,
+            commands::list_notifications,
+            commands::acknowledge_notification
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
