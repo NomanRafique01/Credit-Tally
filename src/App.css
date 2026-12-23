@@ -9,6 +9,32 @@
 
 * {
   box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-color: var(--color-border-strong);
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-primary);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 html,
@@ -1727,6 +1753,7 @@ h2 {
 .account-cards-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  align-items: start;
   gap: 14px;
 }
 
@@ -1734,6 +1761,7 @@ h2 {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: 14px;
   background: var(--color-surface);
@@ -1756,23 +1784,80 @@ h2 {
   opacity: 0.72;
 }
 
-.account-card-main {
-  display: grid;
-  gap: 14px;
-  width: 100%;
+.account-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px 10px;
+}
+
+.account-card-header-toggle {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
   border: 0;
-  border-radius: 14px 14px 0 0;
-  padding: 16px;
+  border-radius: 10px;
+  padding: 0;
   background: transparent;
   color: inherit;
   text-align: left;
   cursor: pointer;
 }
 
-.account-card-header {
-  display: flex;
+.account-card-header-actions {
+  display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
-  gap: 12px;
+  gap: 6px;
+}
+
+.account-card-edit-btn {
+  display: inline-flex;
+  height: 26px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
+  padding: 0 10px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+}
+
+.account-card-edit-btn:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary-text);
+  background: var(--color-primary-subtle);
+}
+
+.account-card-body-btn {
+  display: flex;
+  width: 100%;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-start;
+  border: 0;
+  border-radius: 0 0 14px 14px;
+  padding: 4px 16px 16px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.account-card-empty-hint {
+  display: flex;
+  min-height: 66px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--color-text-tertiary);
 }
 
 .account-card-icon {
@@ -1846,6 +1931,88 @@ h2 {
   background: var(--color-bg-secondary);
 }
 
+.account-renewal-drawer {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+}
+
+.account-renewal-drawer.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.account-renewal-drawer-inner {
+  overflow: hidden;
+}
+
+.account-renewal-panel {
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid var(--color-border-subtle);
+  border-radius: 0 0 13px 13px;
+  padding: 12px 16px 14px;
+  background: var(--color-bg);
+}
+
+.account-renewal-panel-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.account-renewal-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.account-renewal-item {
+  display: grid;
+  gap: 5px;
+}
+
+.account-renewal-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.account-renewal-platform {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.account-renewal-time {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.account-renewal-bar-track {
+  width: 100%;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-border-subtle);
+}
+
+.account-renewal-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--color-primary);
+  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .account-card-footer {
   display: flex;
   align-items: center;
@@ -1856,20 +2023,53 @@ h2 {
 }
 
 .card-platforms-list {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-rows: repeat(2, 26px);
+  grid-auto-flow: column;
+  grid-auto-columns: max-content;
+  align-items: center;
+  align-content: start;
   gap: 6px;
+  width: 100%;
+  height: 66px;
+  padding-bottom: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+
+.card-platforms-list::-webkit-scrollbar {
+  height: 5px;
+}
+
+.card-platforms-list::-webkit-scrollbar-track {
+  border-radius: 999px;
+  background: var(--color-border-subtle);
+}
+
+.card-platforms-list::-webkit-scrollbar-thumb {
+  border: 0;
+  border-radius: 999px;
+  background-color: var(--color-border-strong);
+}
+
+.card-platforms-list::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-primary);
 }
 
 .card-platform-pill {
   display: inline-flex;
+  height: 26px;
   align-items: center;
   gap: 6px;
   border: 1px solid var(--color-kpi-blue-border);
   border-radius: 999px;
-  padding: 4px 10px;
+  padding: 0 10px;
   font-size: 12px;
   font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
   color: var(--color-primary-text);
   background: var(--color-kpi-blue-bg);
 }
