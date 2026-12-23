@@ -24,10 +24,10 @@ impl Database {
     pub fn list_profiles(&self, include_archived: bool) -> Result<Vec<Profile>, DbError> {
         self.with_conn(|conn| {
             let sql = if include_archived {
-                "SELECT id, name, provider, category, notes, archived, created_at, updated_at
+                "SELECT id, name, provider, category, notes, icon, archived, created_at, updated_at
                  FROM profiles ORDER BY archived ASC, name COLLATE NOCASE ASC"
             } else {
-                "SELECT id, name, provider, category, notes, archived, created_at, updated_at
+                "SELECT id, name, provider, category, notes, icon, archived, created_at, updated_at
                  FROM profiles WHERE archived = 0 ORDER BY name COLLATE NOCASE ASC"
             };
             let mut stmt = conn.prepare(sql)?;
@@ -38,9 +38,10 @@ impl Database {
                     provider: row.get(2)?,
                     category: row.get(3)?,
                     notes: row.get(4)?,
-                    archived: row.get::<_, i64>(5)? != 0,
-                    created_at: row.get(6)?,
-                    updated_at: row.get(7)?,
+                    icon: row.get(5)?,
+                    archived: row.get::<_, i64>(6)? != 0,
+                    created_at: row.get(7)?,
+                    updated_at: row.get(8)?,
                 })
             })?;
 
@@ -54,18 +55,26 @@ impl Database {
             return Err(DbError::Validation("profile name cannot be empty".into()));
         }
         let now = now_rfc3339();
+        let icon = input
+            .icon
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("sparkles")
+            .to_string();
 
         self.with_conn(|conn| {
             let id = if let Some(existing_id) = input.id {
                 let updated = conn.execute(
                     "UPDATE profiles
-                     SET name = ?1, provider = ?2, category = ?3, notes = ?4, updated_at = ?5
-                     WHERE id = ?6",
+                     SET name = ?1, provider = ?2, category = ?3, notes = ?4, icon = ?5, updated_at = ?6
+                     WHERE id = ?7",
                     params![
                         trimmed_name,
                         input.provider.trim(),
                         input.category.trim(),
                         input.notes.trim(),
+                        icon,
                         now,
                         existing_id
                     ],
@@ -76,13 +85,14 @@ impl Database {
                 existing_id
             } else {
                 conn.execute(
-                    "INSERT INTO profiles (name, provider, category, notes, archived, created_at, updated_at)
-                     VALUES (?1, ?2, ?3, ?4, 0, ?5, ?5)",
+                    "INSERT INTO profiles (name, provider, category, notes, icon, archived, created_at, updated_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6, ?6)",
                     params![
                         trimmed_name,
                         input.provider.trim(),
                         input.category.trim(),
                         input.notes.trim(),
+                        icon,
                         now
                     ],
                 )?;
@@ -90,7 +100,7 @@ impl Database {
             };
 
             conn.query_row(
-                "SELECT id, name, provider, category, notes, archived, created_at, updated_at
+                "SELECT id, name, provider, category, notes, icon, archived, created_at, updated_at
                  FROM profiles WHERE id = ?1",
                 [id],
                 |row| {
@@ -100,9 +110,10 @@ impl Database {
                         provider: row.get(2)?,
                         category: row.get(3)?,
                         notes: row.get(4)?,
-                        archived: row.get::<_, i64>(5)? != 0,
-                        created_at: row.get(6)?,
-                        updated_at: row.get(7)?,
+                        icon: row.get(5)?,
+                        archived: row.get::<_, i64>(6)? != 0,
+                        created_at: row.get(7)?,
+                        updated_at: row.get(8)?,
                     })
                 },
             )
@@ -725,6 +736,7 @@ mod tests {
                 provider: "OpenAI".into(),
                 category: "AI".into(),
                 notes: "".into(),
+                icon: None,
             })
             .unwrap();
 
@@ -768,6 +780,7 @@ mod tests {
                 provider: "Cloud".into(),
                 category: "Infra".into(),
                 notes: "".into(),
+                icon: None,
             })
             .unwrap();
 
