@@ -34,7 +34,7 @@ function App() {
     <div className="app-shell">
       <aside className="app-rail" aria-label="Primary navigation">
         <div className="brand-lockup">
-          <img className="brand-mark-img" src={appIconUrl} alt="" width={38} height={38} />
+          <img className="brand-mark-img" src={appIconUrl} alt="" width={48} height={48} />
           <p className="brand-name">{TALLY_APP_NAME}</p>
         </div>
 
