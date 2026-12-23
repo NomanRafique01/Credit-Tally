@@ -1122,6 +1122,48 @@ h2 {
   }
 }
 
+.window-titlebar {
+  display: flex;
+  height: 32px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: flex-end;
+  background: var(--color-bg);
+  user-select: none;
+  -webkit-app-region: drag;
+}
+
+.window-controls {
+  display: flex;
+  height: 100%;
+  align-items: stretch;
+  -webkit-app-region: no-drag;
+}
+
+.window-control-btn {
+  display: inline-flex;
+  width: 42px;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.window-control-btn:hover {
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+}
+
+.window-control-btn.is-close:hover {
+  background: var(--color-danger);
+  color: var(--color-white);
+}
+
 .workspace.workspace-scrollable {
   display: flex;
   flex-direction: column;
@@ -1557,7 +1599,7 @@ h2 {
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(42, 5, 11, 0.45);
+  background: rgba(17, 24, 39, 0.45);
 }
 
 .modal-sheet {
@@ -1569,7 +1611,7 @@ h2 {
   border-radius: 16px;
   padding: var(--space-sm);
   background: var(--color-surface);
-  box-shadow: 0 20px 50px rgba(42, 5, 11, 0.22);
+  box-shadow: 0 20px 50px rgba(17, 24, 39, 0.2);
 }
 
 .modal-sheet h2 {
@@ -1795,13 +1837,13 @@ h2 {
   border: 1px solid var(--color-border);
   border-radius: 14px;
   background: var(--color-surface);
-  box-shadow: 0 2px 10px rgba(42, 5, 11, 0.05);
+  box-shadow: 0 2px 10px rgba(17, 24, 39, 0.04);
   transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
 }
 
 .account-card:hover {
   border-color: var(--color-border-strong);
-  box-shadow: 0 8px 22px rgba(184, 29, 46, 0.1);
+  box-shadow: 0 8px 22px rgba(15, 118, 110, 0.1);
   transform: translateY(-1px);
 }
 
@@ -2521,7 +2563,7 @@ h2 {
   padding: 4px;
   list-style: none;
   background: var(--color-surface);
-  box-shadow: 0 10px 24px rgba(42, 5, 11, 0.14);
+  box-shadow: 0 10px 24px rgba(17, 24, 39, 0.12);
 }
 
 .themed-calendar-dropdown-menu.is-year-menu {
@@ -2683,7 +2725,7 @@ h2 {
   padding: 6px;
   list-style: none;
   background: var(--color-surface);
-  box-shadow: 0 12px 28px rgba(42, 5, 11, 0.14);
+  box-shadow: 0 12px 28px rgba(17, 24, 39, 0.12);
 }
 
 .themed-select-option {
