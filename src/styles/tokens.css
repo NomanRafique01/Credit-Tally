@@ -1,77 +1,77 @@
 :root {
   color-scheme: light;
 
-  /* Application surfaces — Oxblood Crimson & Warm Vellum Cream */
-  --color-bg: #fbf7f0;
-  --color-bg-secondary: #f3ebe0;
-  --color-surface: #fffdf9;
-  --color-surface-hover: #f9f2e8;
-  --color-surface-active: #f2e5d5;
+  /* Application surfaces — Crisp Alabaster & Graphite Fintech */
+  --color-bg: #f6f7f9;
+  --color-bg-secondary: #eceff3;
+  --color-surface: #ffffff;
+  --color-surface-hover: #f8fafc;
+  --color-surface-active: #eef2f6;
 
   /* Borders */
-  --color-border: #e7d8c9;
-  --color-border-subtle: #f2e8dc;
-  --color-border-strong: #d3b9a3;
+  --color-border: #e2e6ec;
+  --color-border-subtle: #eef1f5;
+  --color-border-strong: #cbd2dc;
 
   /* Text */
-  --color-text-primary: #220e12;
-  --color-text-secondary: #664348;
-  --color-text-tertiary: #8e6c70;
-  --color-text-disabled: #c2aeb0;
+  --color-text-primary: #111827;
+  --color-text-secondary: #4b5563;
+  --color-text-tertiary: #6b7280;
+  --color-text-disabled: #9ca3af;
 
-  /* Primary carmine & crimson red accent */
-  --color-primary: #b81d2e;
-  --color-primary-hover: #961524;
-  --color-primary-active: #760f1b;
-  --color-primary-subtle: #fcecee;
-  --color-primary-text: #8e1422;
-  --color-accent: #d64550;
-  --color-accent-soft: #fdf2f3;
+  /* Primary spruce-teal accent */
+  --color-primary: #0f766e;
+  --color-primary-hover: #0d5e58;
+  --color-primary-active: #0a4a45;
+  --color-primary-subtle: #e6f4f2;
+  --color-primary-text: #0d5e58;
+  --color-accent: #14b8a6;
+  --color-accent-soft: #f0fdfa;
 
   /* Semantic status */
-  --color-warning: #b86b14;
-  --color-warning-bg: #fff6ea;
-  --color-warning-border: #fae0c0;
-  --color-danger: #c42b3b;
-  --color-danger-bg: #fdecef;
-  --color-danger-border: #f7c7cd;
-  --color-success: #1b7f4b;
-  --color-success-bg: #edf9f1;
-  --color-success-border: #c5ebd4;
-  --color-neutral: #7e5e62;
-  --color-neutral-bg: #f4ece4;
+  --color-warning: #b45309;
+  --color-warning-bg: #fffbeb;
+  --color-warning-border: #fde68a;
+  --color-danger: #be123c;
+  --color-danger-bg: #fff1f2;
+  --color-danger-border: #fecdd3;
+  --color-success: #15803d;
+  --color-success-bg: #f0fdf4;
+  --color-success-border: #bbf7d0;
+  --color-neutral: #64748b;
+  --color-neutral-bg: #f1f5f9;
 
-  /* Deep oxblood navigation rail */
-  --color-rail: #420912;
-  --color-rail-deep: #2a050b;
-  --color-rail-text: #fdf6ee;
-  --color-rail-text-muted: #e3b8bc;
-  --color-rail-nav: #f5dadd;
-  --color-rail-border: #611420;
-  --color-rail-active: #b81d2e;
-  --color-rail-hover: #59101c;
-  --color-rail-mark: #d64550;
+  /* Deep graphite-slate navigation rail */
+  --color-rail: #111827;
+  --color-rail-deep: #0b0f19;
+  --color-rail-text: #f9fafb;
+  --color-rail-text-muted: #9ca3af;
+  --color-rail-nav: #d1d5db;
+  --color-rail-border: #1f2937;
+  --color-rail-active: #0f766e;
+  --color-rail-hover: #1f2937;
+  --color-rail-mark: #14b8a6;
 
-  /* Crimson hero & semantic KPI tints */
-  --color-cobalt-start: #5c0b16;
-  --color-cobalt-mid: #8c1423;
-  --color-cobalt-end: #b81d2e;
-  --color-kpi-blue-bg: #fcecee;
-  --color-kpi-blue-border: #f4c7cc;
-  --color-kpi-blue-icon: #b81d2e;
-  --color-kpi-green-bg: #edf9f1;
-  --color-kpi-green-border: #c5ebd4;
-  --color-kpi-green-icon: #1b7f4b;
-  --color-kpi-violet-bg: #f8eff4;
-  --color-kpi-violet-border: #ebd1df;
-  --color-kpi-violet-icon: #8c2d5c;
-  --color-kpi-amber-bg: #fff5ea;
-  --color-kpi-amber-border: #fadcc0;
-  --color-kpi-amber-icon: #c86416;
+  /* Spruce hero & semantic KPI tints */
+  --color-cobalt-start: #111827;
+  --color-cobalt-mid: #134e4a;
+  --color-cobalt-end: #0f766e;
+  --color-kpi-blue-bg: #e6f4f2;
+  --color-kpi-blue-border: #b7e2dc;
+  --color-kpi-blue-icon: #0f766e;
+  --color-kpi-green-bg: #f0fdf4;
+  --color-kpi-green-border: #bbf7d0;
+  --color-kpi-green-icon: #15803d;
+  --color-kpi-violet-bg: #f5f3ff;
+  --color-kpi-violet-border: #ddd6fe;
+  --color-kpi-violet-icon: #6d28d9;
+  --color-kpi-amber-bg: #fffbeb;
+  --color-kpi-amber-border: #fde68a;
+  --color-kpi-amber-icon: #b45309;
 
   /* Shared utility colors */
-  --color-white: #fffdf9;
-  --color-focus-ring: #d96b75;
+  --color-white: #ffffff;
+  --color-focus-ring: #2dd4bf;
 
   /* Fluid spacing scale (320px -> 1440px) */
   --space-3xs: clamp(0.25rem, 0.2rem + 0.25vw, 0.375rem);

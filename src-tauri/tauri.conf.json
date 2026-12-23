@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Credit Tally",
+        "title": "",
         "width": 1120,
         "height": 760,
         "minWidth": 360,

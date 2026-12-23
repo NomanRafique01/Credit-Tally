@@ -65,7 +65,8 @@ pub fn run() {
             scheduler::spawn_scheduler(app.handle().clone(), signal);
 
             if let Some(window) = app.get_webview_window("main") {
-                let _ = window.set_icon(tauri::include_image!("icons/icon.png"));
+                let _ = window.set_icon(tauri::image::Image::new(&[0, 0, 0, 0], 1, 1));
+                let _ = window.set_title("");
                 if let Ok(Some(monitor)) = window.current_monitor() {
                     let size = monitor.size();
                     let scale = monitor.scale_factor();
