@@ -1,7 +1,7 @@
 # Phase 1: Dynamic UI Retrofit & Cross-Platform Shell Hardening
 
 **Master Plan:** `.agents/memory/plans/main-plan.md`
-**Status:** PENDING
+**Status:** FINISHED
 
 ## Selected Skills for This Phase
 - `dynamic-ui-retrofit`: Enforces UI-layer-only surgical conversion of hardcoded layout values, window bounds, and raster/text glyphs in Tauri shells.
@@ -24,6 +24,6 @@
    - Document canonical domain terms (`Profile`, `CreditEntry`, `RenewalSchedule`, `ReminderRule`, `ResetEvent`) so frontend and backend share identical naming.
 
 ## Success & Verification Criteria
-- [ ] `npm run typecheck && npm run lint && npm run build` passes.
-- [ ] `cargo check --manifest-path src-tauri/Cargo.toml` passes.
-- [ ] Zero horizontal overflow from `360px` to `2560px`; all icons render as crisp inline SVGs; zero `.eyebrow` uppercase-tracked AI tells remain.
+- [x] `npm run typecheck && npm run lint && npm run build` passes.
+- [x] `cargo check --manifest-path src-tauri/Cargo.toml` passes.
+- [x] Zero horizontal overflow from `360px` to `2560px`; all icons render as crisp inline SVGs; zero `.eyebrow` uppercase-tracked AI tells remain.
