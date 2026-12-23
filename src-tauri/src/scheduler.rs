@@ -145,6 +145,7 @@ mod tests {
                 provider: "AWS".into(),
                 category: "Infra".into(),
                 notes: "".into(),
+                icon: None,
             })
             .unwrap();
         let now = Utc::now();

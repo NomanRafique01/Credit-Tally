@@ -236,6 +236,7 @@ mod tests {
                 provider: "Anthropic".into(),
                 category: "AI".into(),
                 notes: "".into(),
+                icon: Some("brain".into()),
             },
         )
         .unwrap();
@@ -249,6 +250,7 @@ mod tests {
                 provider: "Anthropic".into(),
                 category: "AI".into(),
                 notes: "".into(),
+                icon: Some("brain".into()),
             },
         );
         assert!(matches!(missing_id, Err(CommandError::Validation(_))));
@@ -261,6 +263,7 @@ mod tests {
                 provider: "Anthropic".into(),
                 category: "AI".into(),
                 notes: "Team plan".into(),
+                icon: Some("cpu".into()),
             },
         )
         .unwrap();
@@ -279,6 +282,7 @@ mod tests {
                 provider: "OpenAI".into(),
                 category: "AI".into(),
                 notes: "".into(),
+                icon: None,
             },
         )
         .unwrap();
