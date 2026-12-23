@@ -1,7 +1,7 @@
 # Dashboard Phase 1: Navigation Rail, Top Utility Bar & Semantic Palette Tokens
 
 **Master Plan:** `.agents/memory/plans/dashboard-ui-plan.md`
-**Status:** PENDING
+**Status:** FINISHED
 
 ## Selected Skills for This Phase
 - `frontend/desktop-ui-architect`: Structures the fixed-rail + fluid-workspace shell, independent scroll containers, and keyboard focus ergonomics.
@@ -24,5 +24,5 @@
    - Collapse rail cleanly to icon-only on tablet (`<= 920px`) and top/bottom compact bar on narrow windows (`<= 680px`).
 
 ## Success & Verification Criteria
-- [ ] `npm run typecheck && npm run lint && npm run build` passes with zero warnings.
-- [ ] Search bar, rail items, and utility buttons meet 44×44px minimum target sizing and keyboard focus visibility.
+- [x] `npm run typecheck && npm run lint && npm run build` passes with zero warnings.
+- [x] Search bar, rail items, and utility buttons meet 44×44px minimum target sizing and keyboard focus visibility.
