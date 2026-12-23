@@ -18,6 +18,7 @@ import "./App.css";
 function App() {
   const [activeNav, setActiveNav] = useState<TallyNavItem>("Dashboard");
   const [profilesFilter, setProfilesFilter] = useState<AccountFilter>("all");
+  const [profilesSearch, setProfilesSearch] = useState("");
   const {
     profiles,
     entries,
@@ -38,8 +39,9 @@ function App() {
   const reminderCount = summary.upcoming_count + summary.overdue_count;
   const isDashboard = activeNav === "Dashboard";
 
-  function openProfiles(filter: AccountFilter = "all") {
+  function openProfiles(filter: AccountFilter = "all", search = "") {
     setProfilesFilter(filter);
+    setProfilesSearch(search);
     setActiveNav("Profiles");
   }
 
@@ -156,6 +158,7 @@ function App() {
 
           {activeNav === "Dashboard" ? (
             <DashboardView
+              profiles={profiles}
               kpiMetrics={kpiMetrics}
               upcomingRenewal={upcomingRenewal}
               timelineItems={timelineItems}
@@ -167,6 +170,7 @@ function App() {
               profiles={profiles}
               entries={entries}
               filter={profilesFilter}
+              initialSearch={profilesSearch}
               onFilterChange={setProfilesFilter}
               onSaveProfile={saveProfile}
               onSaveEntry={saveEntry}
@@ -188,7 +192,7 @@ function App() {
             <section className="empty-state-card">
               <h1>{activeNav}</h1>
               <p>
-                {activeNav === "Settings" || activeNav === "Reports"
+                {activeNav === "Settings"
                   ? "Local backup, export, and notification preferences are scheduled for Phase 6."
                   : `${TALLY_APP_NAME} — Local-first credit and renewal tracker.`}
               </p>

@@ -5,7 +5,6 @@ export const TALLY_NAVIGATION = [
   "Profiles",
   "Reminders",
   "Calendar",
-  "Reports",
   "Settings",
 ] as const;
 
