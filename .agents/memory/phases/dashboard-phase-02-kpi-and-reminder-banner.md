@@ -1,7 +1,7 @@
 # Dashboard Phase 2: Welcome Banner, 4-Card KPI Strip & Renewal Reminder Callout
 
 **Master Plan:** `.agents/memory/plans/dashboard-ui-plan.md`
-**Status:** PENDING
+**Status:** FINISHED
 
 ## Selected Skills for This Phase
 - `frontend/dynamic-ui-engine`: Enforces `@container`-driven 4 -> 2 -> 1 column wrapping on the KPI strip and fluid `clamp()` spacing.
@@ -23,6 +23,6 @@
    - Gracefully shows a clean "No upcoming renewals" state when no reminders are due.
 
 ## Success & Verification Criteria
-- [ ] Zero heavy CSS filters or external image assets used in banner or KPI cards.
-- [ ] KPI grid wraps cleanly without horizontal overflow at `360px`, `768px`, `1024px`, `1440px`, and `2560px`.
-- [ ] Unit tests verify empty-state and populated-state rendering for KPIs and reminder callout.
+- [x] Zero heavy CSS filters or external image assets used in banner or KPI cards.
+- [x] KPI grid wraps cleanly without horizontal overflow at `360px`, `768px`, `1024px`, `1440px`, and `2560px`.
+- [x] Unit tests verify empty-state and populated-state rendering for KPIs and reminder callout.

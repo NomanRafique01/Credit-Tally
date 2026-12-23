@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-23
 **Source Mockup:** `TALLY Account Renewal Dashboard.png`
-**Status:** IN PROGRESS (Phase 2 of 3)
+**Status:** IN PROGRESS (Phase 3 of 3)
 **Total Phases:** 3
 **Scope:** Separate UI-focused execution plan for implementing the Account Renewal Dashboard layout, visual system, and lightweight components, keeping `main-plan.md` untouched.
 
@@ -28,7 +28,7 @@ The reference mockup defines a crisp, high-clarity desktop workspace divided int
 ## 3-Phase Breakdown
 
 - [x] **Dashboard Phase 1: Navigation Rail, Top Utility Bar & Semantic Palette Tokens** — Skills: `frontend/desktop-ui-architect`, `frontend/svg-icon-craftsman`, `dynamic-ui-retrofit`
-- [ ] **Dashboard Phase 2: Welcome Banner, 4-Card KPI Strip & Renewal Reminder Callout** — Skills: `frontend/dynamic-ui-engine`, `frontend/svg-icon-craftsman`, `anti-ai-sop/ui-tells-eliminator`
+- [x] **Dashboard Phase 2: Welcome Banner, 4-Card KPI Strip & Renewal Reminder Callout** — Skills: `frontend/dynamic-ui-engine`, `frontend/svg-icon-craftsman`, `anti-ai-sop/ui-tells-eliminator`
 - [ ] **Dashboard Phase 3: Lightweight SVG Donut Overview, Renewal Timeline & Cross-Platform Audit** — Skills: `frontend/desktop-ui-architect`, `frontend/dynamic-ui-engine`, `debugging/test-verifier`
 
 ## Global Verification Standard
