@@ -91,6 +91,69 @@ function formatAddedDateLabel(value: string): string {
   return value;
 }
 
+function formatRenewalDateTime(isoOrDate: string): string {
+  if (!isoOrDate) return "Not scheduled";
+  const parsed = new Date(isoOrDate);
+  if (Number.isNaN(parsed.getTime())) return isoOrDate;
+  return parsed.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function getPlatformRenewalInfo(profile: Profile, profileEntries: CreditEntry[]) {
+  const entryWithReset = profileEntries.find((e) => e.next_reset_at);
+  const primaryEntry = entryWithReset ?? profileEntries[0] ?? null;
+
+  let targetDate: Date | null = null;
+  if (primaryEntry?.next_reset_at) {
+    const d = new Date(primaryEntry.next_reset_at);
+    if (!Number.isNaN(d.getTime())) targetDate = d;
+  }
+
+  if (!targetDate) {
+    const noteMatch = profile.notes.match(/Added:\s*(\d{4}-\d{2}-\d{2})/);
+    const baseStr = /^\d{4}-\d{2}-\d{2}$/.test(profile.category)
+      ? profile.category
+      : noteMatch?.[1] ?? "";
+    const created = new Date(profile.created_at);
+    if (baseStr) {
+      const base = new Date(`${baseStr}T00:00:00`);
+      if (!Number.isNaN(base.getTime())) {
+        if (!Number.isNaN(created.getTime())) {
+          base.setHours(created.getHours(), created.getMinutes(), 0, 0);
+        }
+        base.setMonth(base.getMonth() + 1);
+        targetDate = base;
+      }
+    } else if (!Number.isNaN(created.getTime())) {
+      const next = new Date(created);
+      next.setMonth(next.getMonth() + 1);
+      targetDate = next;
+    }
+  }
+
+  let progressPct = 65;
+  if (primaryEntry && primaryEntry.total_limit > 0) {
+    const remaining = Math.max(0, primaryEntry.total_limit - primaryEntry.used_amount);
+    progressPct = Math.max(6, Math.min(100, Math.round((remaining / primaryEntry.total_limit) * 100)));
+  } else if (targetDate) {
+    const msLeft = targetDate.getTime() - Date.now();
+    const daysLeft = msLeft / (1000 * 60 * 60 * 24);
+    progressPct = Math.max(8, Math.min(100, Math.round((daysLeft / 30) * 100)));
+  }
+
+  const dateTimeLabel = targetDate ? formatRenewalDateTime(targetDate.toISOString()) : "Not scheduled";
+  return {
+    platform: profile.provider || "General",
+    dateTimeLabel,
+    progressPct,
+  };
+}
+
 function pickRandomIconId(): string {
   const idx = Math.floor(Math.random() * ACCOUNT_ICONS.length);
   return ACCOUNT_ICONS[idx]?.id ?? "person";
@@ -145,6 +208,57 @@ export function AccountsView({
   const [usageDelta, setUsageDelta] = useState("1");
 
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const cardRefs = useRef<Map<number, HTMLElement>>(new Map());
+
+  useEffect(() => {
+    if (selectedProfileId === null) return;
+    const cardEl = cardRefs.current.get(selectedProfileId);
+    if (!cardEl) return;
+
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const behavior: ScrollBehavior = prefersReduced ? "auto" : "smooth";
+
+    const adjustScroll = () => {
+      const container = cardEl.closest(".workspace-scrollable") as HTMLElement | null;
+      if (!container) {
+        cardEl.scrollIntoView({ behavior, block: "nearest", inline: "nearest" });
+        return;
+      }
+
+      const cardRect = cardEl.getBoundingClientRect();
+      const containerRect = container.getBoundingClientRect();
+      const margin = 16;
+
+      if (cardRect.height + margin * 2 > containerRect.height) {
+        const delta = cardRect.top - containerRect.top - margin;
+        if (Math.abs(delta) > 2) {
+          container.scrollBy({ top: delta, behavior });
+        }
+        return;
+      }
+
+      if (cardRect.bottom + margin > containerRect.bottom) {
+        container.scrollBy({
+          top: cardRect.bottom + margin - containerRect.bottom,
+          behavior,
+        });
+      } else if (cardRect.top - margin < containerRect.top) {
+        container.scrollBy({
+          top: cardRect.top - margin - containerRect.top,
+          behavior,
+        });
+      }
+    };
+
+    const rafId = window.requestAnimationFrame(adjustScroll);
+    const timerId = window.setTimeout(adjustScroll, 260);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(timerId);
+    };
+  }, [selectedProfileId]);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -199,6 +313,7 @@ export function AccountsView({
         primary: Profile;
         platforms: string[];
         profileIds: number[];
+        rows: Profile[];
       }
     >();
     for (const profile of filteredProfiles) {
@@ -206,6 +321,7 @@ export function AccountsView({
       const existing = groups.get(key);
       if (existing) {
         existing.profileIds.push(profile.id);
+        existing.rows.push(profile);
         if (profile.provider.trim() && !existing.platforms.includes(profile.provider.trim())) {
           existing.platforms.push(profile.provider.trim());
         }
@@ -215,6 +331,7 @@ export function AccountsView({
           primary: profile,
           platforms: profile.provider.trim() ? [profile.provider.trim()] : [],
           profileIds: [profile.id],
+          rows: [profile],
         });
       }
     }
@@ -521,33 +638,41 @@ export function AccountsView({
             </div>
 
             <div className="account-cards-grid">
-              {groupedProfiles.map(({ key, primary, platforms, profileIds }) => {
+              {groupedProfiles.map(({ key, primary, platforms, profileIds, rows }) => {
                 const isSelected =
                   selectedProfileId !== null && profileIds.includes(selectedProfileId);
 
                 return (
                   <article
                     key={key}
+                    ref={(el) => {
+                      if (el) cardRefs.current.set(primary.id, el);
+                      else cardRefs.current.delete(primary.id);
+                    }}
                     className={`account-card${isSelected ? " is-selected" : ""}${
                       primary.archived ? " is-archived" : ""
                     }`}
                   >
-                    <button
-                      type="button"
-                      className="account-card-main"
-                      onClick={() =>
-                        setSelectedProfileId((prev) =>
-                          prev !== null && profileIds.includes(prev) ? null : primary.id,
-                        )
-                      }
-                    >
-                      <div className="account-card-header">
+                    <div className="account-card-header">
+                      <button
+                        type="button"
+                        className="account-card-header-toggle"
+                        aria-expanded={isSelected}
+                        onClick={() =>
+                          setSelectedProfileId((prev) =>
+                            prev !== null && profileIds.includes(prev) ? null : primary.id,
+                          )
+                        }
+                      >
                         <span className="account-card-icon" aria-hidden="true">
                           <AccountIcon name={primary.icon} width={22} height={22} />
                         </span>
-                        <div className="account-card-identity">
+                        <span className="account-card-identity">
                           <strong className="account-card-name">{primary.name}</strong>
-                        </div>
+                        </span>
+                      </button>
+
+                      <div className="account-card-header-actions">
                         <span
                           className={`status-tag ${
                             primary.archived ? "status-warning" : "status-ok"
@@ -555,8 +680,26 @@ export function AccountsView({
                         >
                           {primary.archived ? "Archived" : "Active"}
                         </span>
+                        <button
+                          type="button"
+                          className="account-card-edit-btn"
+                          onClick={() => openEditProfile(primary)}
+                        >
+                          Edit
+                        </button>
                       </div>
+                    </div>
 
+                    <button
+                      type="button"
+                      className="account-card-body-btn"
+                      aria-expanded={isSelected}
+                      onClick={() =>
+                        setSelectedProfileId((prev) =>
+                          prev !== null && profileIds.includes(prev) ? null : primary.id,
+                        )
+                      }
+                    >
                       {platforms.length > 0 ? (
                         <div className="card-platforms-list" aria-label="Platforms">
                           {platforms.map((platform) => (
@@ -566,18 +709,44 @@ export function AccountsView({
                             </span>
                           ))}
                         </div>
-                      ) : null}
+                      ) : (
+                        <span className="account-card-empty-hint">Click to view renewals</span>
+                      )}
                     </button>
 
-                    <div className="account-card-footer">
-                      <div className="account-card-actions">
-                        <button
-                          type="button"
-                          className="inline-action-btn"
-                          onClick={() => openEditProfile(primary)}
-                        >
-                          Edit
-                        </button>
+                    <div
+                      className={`account-renewal-drawer${isSelected ? " is-open" : ""}`}
+                      aria-hidden={!isSelected}
+                    >
+                      <div className="account-renewal-drawer-inner">
+                        <div className="account-renewal-panel">
+                          <div className="account-renewal-panel-title">Platform Renewals</div>
+                          <ul className="account-renewal-list">
+                            {rows.map((row) => {
+                              const info = getPlatformRenewalInfo(
+                                row,
+                                entriesByProfile.get(row.id) ?? [],
+                              );
+                              return (
+                                <li key={row.id} className="account-renewal-item">
+                                  <div className="account-renewal-row-top">
+                                    <span className="account-renewal-platform">
+                                      <PlatformIcon platform={info.platform} width={14} height={14} />
+                                      <span>{info.platform}</span>
+                                    </span>
+                                    <time className="account-renewal-time">{info.dateTimeLabel}</time>
+                                  </div>
+                                  <div className="account-renewal-bar-track" aria-hidden="true">
+                                    <div
+                                      className="account-renewal-bar-fill"
+                                      style={{ width: `${info.progressPct}%` }}
+                                    />
+                                  </div>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
                       </div>
                     </div>
                   </article>
