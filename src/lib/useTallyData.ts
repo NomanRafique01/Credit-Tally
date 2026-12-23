@@ -132,14 +132,48 @@ export function useTallyData() {
   }, [profiles]);
 
   const kpiMetrics: KpiMetrics = useMemo(() => {
-    const activeAccounts = profiles.filter((p) => !p.archived).length;
-    const inactiveAccounts = profiles.filter((p) => p.archived).length;
-    const renewedCredits = entries.filter((e) => e.last_reset_at !== null).length;
+    const entriesByProfile = new Map<number, CreditEntry[]>();
+    for (const entry of entries) {
+      const list = entriesByProfile.get(entry.profile_id) ?? [];
+      list.push(entry);
+      entriesByProfile.set(entry.profile_id, list);
+    }
+
+    const groups = new Map<string, { platforms: Set<string>; renewed: Set<string> }>();
+    for (const profile of profiles) {
+      const key = profile.name.trim().toLowerCase() || String(profile.id);
+      let group = groups.get(key);
+      if (!group) {
+        group = { platforms: new Set<string>(), renewed: new Set<string>() };
+        groups.set(key, group);
+      }
+      const platform = profile.provider.trim();
+      if (platform) {
+        group.platforms.add(platform);
+        const rowEntries = entriesByProfile.get(profile.id) ?? [];
+        if (rowEntries.some((e) => e.last_reset_at !== null)) {
+          group.renewed.add(platform);
+        }
+      }
+    }
+
+    let renewedAccounts = 0;
+    let pendingAccounts = 0;
+    for (const group of groups.values()) {
+      const allRenewed =
+        group.platforms.size > 0 && group.renewed.size === group.platforms.size;
+      if (allRenewed) {
+        renewedAccounts += 1;
+      } else {
+        pendingAccounts += 1;
+      }
+    }
+
     return {
-      totalAccounts: profiles.length,
-      activeAccounts,
-      inactiveAccounts,
-      renewedCredits,
+      totalAccounts: groups.size,
+      totalPlatforms: profiles.length,
+      pendingAccounts,
+      renewedAccounts,
     };
   }, [profiles, entries]);
 

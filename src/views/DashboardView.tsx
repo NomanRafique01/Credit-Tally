@@ -6,7 +6,7 @@ import { WelcomeBanner } from "../components/WelcomeBanner";
 import type { UpcomingRenewalSummary } from "../lib/dashboardFormatters";
 import type { Profile } from "../lib/ipc";
 
-export type AccountFilter = "all" | "active" | "inactive" | "renewed";
+export type AccountFilter = "all" | "active" | "inactive" | "pending" | "renewed";
 
 type DashboardViewProps = {
   profiles: Profile[];

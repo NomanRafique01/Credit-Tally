@@ -1915,7 +1915,7 @@ h2 {
 
 .account-card {
   display: flex;
-  height: 154px;
+  min-height: 176px;
   flex-direction: column;
   justify-content: space-between;
   overflow: hidden;
@@ -1999,11 +1999,11 @@ h2 {
   height: 26px;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(185, 28, 28, 0.25);
+  border: 1px solid var(--color-border-strong);
   border-radius: 8px;
   padding: 0 10px;
-  background: var(--color-danger-bg);
-  color: var(--color-danger);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 600;
   line-height: 1;
@@ -2012,13 +2012,15 @@ h2 {
 }
 
 .account-card-delete-btn:hover {
-  border-color: var(--color-danger);
-  color: #ffffff;
-  background: var(--color-danger);
+  border-color: var(--color-rail);
+  color: var(--color-rail-text);
+  background: var(--color-rail);
 }
 
 .account-card-footer {
   display: flex;
+  width: 100%;
+  margin-top: auto;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
@@ -2383,6 +2385,28 @@ h2 {
   white-space: nowrap;
   color: var(--tone-fg, var(--color-primary-text));
   background: var(--tone-bg, var(--color-kpi-blue-bg));
+}
+
+.card-platform-pill.is-renewed {
+  border: 1.5px solid var(--tone-fg, var(--color-primary));
+  box-shadow: 0 0 0 1px var(--tone-border, transparent);
+}
+
+.platform-renewed-check {
+  flex-shrink: 0;
+  opacity: 0.9;
+}
+
+.status-pending {
+  color: var(--color-text-secondary);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border-strong);
+}
+
+.inline-action-btn.is-active-toggle {
+  border-color: var(--color-primary);
+  color: var(--color-primary-text);
+  background: var(--color-primary-subtle);
 }
 
 .platform-inline-label {
@@ -3057,31 +3081,31 @@ h2 {
 }
 
 .confirm-delete-modal {
-  max-width: 440px;
+  max-width: 420px;
 }
 
 .confirm-delete-banner {
   display: flex;
   align-items: flex-start;
-  gap: 14px;
+  gap: 12px;
   padding: 14px;
-  border: 1px solid rgba(185, 28, 28, 0.22);
-  border-left: 3px solid var(--color-danger);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-primary);
   border-radius: 10px;
-  background: var(--color-danger-bg);
+  background: var(--color-bg);
 }
 
 .confirm-delete-badge {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   flex-shrink: 0;
   border-radius: 8px;
-  background: var(--color-danger);
-  color: #ffffff;
-  font-size: 15px;
-  font-weight: 800;
+  background: var(--color-rail);
+  color: var(--color-rail-text);
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .confirm-delete-banner h2 {
@@ -3103,19 +3127,20 @@ h2 {
   min-height: 40px;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--color-danger);
+  border: 1px solid var(--color-rail);
   border-radius: 9px;
   padding: 0 16px;
-  background: var(--color-danger);
-  color: #ffffff;
+  background: var(--color-rail);
+  color: var(--color-rail-text);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: filter 140ms ease, opacity 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
 }
 
 .btn-danger:hover:not(:disabled) {
-  filter: brightness(0.92);
+  background: var(--color-rail-active);
+  border-color: var(--color-rail-active);
 }
 
 .btn-danger:disabled {

@@ -310,6 +310,7 @@ export function AccountsView({
   const [entryModalOpen, setEntryModalOpen] = useState(false);
   const [entryDraft, setEntryDraft] = useState<EntryDraft | null>(null);
 
+  const [testStatesEnabled, setTestStatesEnabled] = useState(true);
   const [usageTarget, setUsageTarget] = useState<CreditEntry | null>(null);
   const [usageDelta, setUsageDelta] = useState("1");
   const [pendingDeleteGroup, setPendingDeleteGroup] = useState<{
@@ -375,12 +376,6 @@ export function AccountsView({
   const filteredProfiles = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     return profiles.filter((p) => {
-      if (filter === "active" && p.archived) return false;
-      if (filter === "inactive" && !p.archived) return false;
-      if (filter === "renewed") {
-        const pEntries = entriesByProfile.get(p.id) ?? [];
-        if (!pEntries.some((e) => e.last_reset_at !== null)) return false;
-      }
       if (!query) return true;
       return (
         p.name.toLowerCase().includes(query) ||
@@ -388,7 +383,7 @@ export function AccountsView({
         p.category.toLowerCase().includes(query)
       );
     });
-  }, [profiles, entriesByProfile, filter, searchQuery]);
+  }, [profiles, searchQuery]);
 
   const groupedProfiles = useMemo(() => {
     const groups = new Map<
@@ -420,8 +415,54 @@ export function AccountsView({
         });
       }
     }
-    return Array.from(groups.values());
-  }, [filteredProfiles]);
+
+    const enriched = Array.from(groups.values()).map((group, groupIndex) => {
+      const renewedPlatforms = new Set<string>();
+      for (const row of group.rows) {
+        const platform = row.provider.trim();
+        if (!platform) continue;
+        const rowEntries = entriesByProfile.get(row.id) ?? [];
+        if (rowEntries.some((e) => e.last_reset_at !== null)) {
+          renewedPlatforms.add(platform);
+        }
+      }
+
+      // Test states for previewing partial & full renewals in Profiles
+      if (testStatesEnabled) {
+        if (groupIndex === 0 && group.platforms.length > 0) {
+          // First profile: partially renewed (first half of platforms)
+          const half = Math.max(1, Math.floor(group.platforms.length / 2));
+          for (let i = 0; i < half; i += 1) {
+            renewedPlatforms.add(group.platforms[i]);
+          }
+        } else if (groupIndex === 1 && group.platforms.length > 0) {
+          // Second profile: all platforms renewed -> Renewed badge
+          for (const platform of group.platforms) {
+            renewedPlatforms.add(platform);
+          }
+        }
+      }
+
+      const allRenewed =
+        group.platforms.length > 0 && renewedPlatforms.size === group.platforms.length;
+      const someRenewed = renewedPlatforms.size > 0 && !allRenewed;
+
+      return {
+        ...group,
+        renewedPlatforms,
+        allRenewed,
+        someRenewed,
+      };
+    });
+
+    if (filter === "pending" || filter === "active" || filter === "inactive") {
+      return enriched.filter((g) => !g.allRenewed);
+    }
+    if (filter === "renewed") {
+      return enriched.filter((g) => g.allRenewed);
+    }
+    return enriched;
+  }, [entriesByProfile, filteredProfiles, filter, testStatesEnabled]);
 
   const selectedGroup = useMemo(() => {
     if (selectedProfileId === null) return null;
@@ -742,26 +783,33 @@ export function AccountsView({
       </header>
 
       <div className="toolbar-row">
-        <div className="filter-group" role="tablist" aria-label="Account status filter">
-          {(["all", "active", "inactive", "renewed"] as const).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              role="tab"
-              aria-selected={filter === tab}
-              className={`filter-tab${filter === tab ? " is-active" : ""}`}
-              onClick={() => onFilterChange(tab)}
-            >
-              {tab === "all"
-                ? "All"
-                : tab === "active"
-                  ? "Active"
-                  : tab === "inactive"
-                    ? "Archived"
-                    : "Renewed"}
-            </button>
-          ))}
+        <div className="filter-group" role="tablist" aria-label="Profile renewal filter">
+          {(["all", "pending", "renewed"] as const).map((tab) => {
+            const isSelected =
+              tab === "pending"
+                ? filter === "pending" || filter === "active" || filter === "inactive"
+                : filter === tab;
+            return (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                className={`filter-tab${isSelected ? " is-active" : ""}`}
+                onClick={() => onFilterChange(tab)}
+              >
+                {tab === "all" ? "All" : tab === "pending" ? "Pending" : "Renewed"}
+              </button>
+            );
+          })}
         </div>
+        <button
+          type="button"
+          className={`inline-action-btn${testStatesEnabled ? " is-active-toggle" : ""}`}
+          onClick={() => setTestStatesEnabled((prev) => !prev)}
+        >
+          {testStatesEnabled ? "Test States: On" : "Test States: Off"}
+        </button>
       </div>
 
       {profiles.length === 0 ? (
@@ -813,21 +861,71 @@ export function AccountsView({
             </div>
 
             <div className="account-cards-grid">
-              {groupedProfiles.map(({ key, primary, platforms, profileIds }) => {
-                const isSelected =
-                  selectedProfileId !== null && profileIds.includes(selectedProfileId);
+              {groupedProfiles.map(
+                ({
+                  key,
+                  primary,
+                  platforms,
+                  profileIds,
+                  renewedPlatforms,
+                  allRenewed,
+                  someRenewed,
+                }) => {
+                  const isSelected =
+                    selectedProfileId !== null && profileIds.includes(selectedProfileId);
 
-                return (
-                  <article
-                    key={key}
-                    className={`account-card${isSelected ? " is-selected" : ""}${
-                      primary.archived ? " is-archived" : ""
-                    }`}
-                  >
-                    <div className="account-card-header">
+                  return (
+                    <article
+                      key={key}
+                      className={`account-card${isSelected ? " is-selected" : ""}`}
+                    >
+                      <div className="account-card-header">
+                        <button
+                          type="button"
+                          className="account-card-header-toggle"
+                          aria-expanded={isSelected}
+                          onClick={() =>
+                            setSelectedProfileId((prev) =>
+                              prev !== null && profileIds.includes(prev) ? null : primary.id,
+                            )
+                          }
+                        >
+                          <span
+                            className={`account-card-icon ${getAccountToneClass(
+                              primary.name,
+                              primary.icon,
+                            )}`}
+                            aria-hidden="true"
+                          >
+                            <AccountIcon name={primary.icon} width={22} height={22} />
+                          </span>
+                          <span className="account-card-identity">
+                            <strong className="account-card-name">{primary.name}</strong>
+                          </span>
+                        </button>
+
+                        <div className="account-card-header-actions">
+                          <span
+                            className={`status-tag ${
+                              allRenewed
+                                ? "status-ok"
+                                : someRenewed
+                                  ? "status-warning"
+                                  : "status-pending"
+                            }`}
+                          >
+                            {allRenewed
+                              ? "Renewed"
+                              : someRenewed
+                                ? `${renewedPlatforms.size}/${platforms.length} Renewed`
+                                : "Pending"}
+                          </span>
+                        </div>
+                      </div>
+
                       <button
                         type="button"
-                        className="account-card-header-toggle"
+                        className="account-card-body-btn"
                         aria-expanded={isSelected}
                         onClick={() =>
                           setSelectedProfileId((prev) =>
@@ -835,57 +933,45 @@ export function AccountsView({
                           )
                         }
                       >
-                        <span
-                          className={`account-card-icon ${getAccountToneClass(
-                            primary.name,
-                            primary.icon,
-                          )}`}
-                          aria-hidden="true"
-                        >
-                          <AccountIcon name={primary.icon} width={22} height={22} />
-                        </span>
-                        <span className="account-card-identity">
-                          <strong className="account-card-name">{primary.name}</strong>
-                        </span>
+                        {platforms.length > 0 ? (
+                          <div className="card-platforms-list" aria-label="Platforms">
+                            {platforms.map((platform) => {
+                              const isPlatformRenewed = renewedPlatforms.has(platform);
+                              return (
+                                <span
+                                  key={platform}
+                                  className={`card-platform-pill ${getPlatformToneClass(platform)}${
+                                    isPlatformRenewed ? " is-renewed" : ""
+                                  }`}
+                                >
+                                  <PlatformIcon platform={platform} width={14} height={14} />
+                                  <span>{platform}</span>
+                                  {isPlatformRenewed ? (
+                                    <svg
+                                      className="platform-renewed-check"
+                                      width="11"
+                                      height="11"
+                                      viewBox="0 0 12 12"
+                                      aria-label="Renewed"
+                                    >
+                                      <polyline
+                                        points="2.5 6.5 5 9 9.5 3.5"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="1.75"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                      />
+                                    </svg>
+                                  ) : null}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <span className="account-card-empty-hint">Click to view renewals</span>
+                        )}
                       </button>
-
-                      <div className="account-card-header-actions">
-                        <span
-                          className={`status-tag ${
-                            primary.archived ? "status-warning" : "status-ok"
-                          }`}
-                        >
-                          {primary.archived ? "Archived" : "Active"}
-                        </span>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      className="account-card-body-btn"
-                      aria-expanded={isSelected}
-                      onClick={() =>
-                        setSelectedProfileId((prev) =>
-                          prev !== null && profileIds.includes(prev) ? null : primary.id,
-                        )
-                      }
-                    >
-                      {platforms.length > 0 ? (
-                        <div className="card-platforms-list" aria-label="Platforms">
-                          {platforms.map((platform) => (
-                            <span
-                              key={platform}
-                              className={`card-platform-pill ${getPlatformToneClass(platform)}`}
-                            >
-                              <PlatformIcon platform={platform} width={14} height={14} />
-                              <span>{platform}</span>
-                            </span>
-                          ))}
-                        </div>
-                      ) : (
-                        <span className="account-card-empty-hint">Click to view renewals</span>
-                      )}
-                    </button>
 
                     <div className="account-card-footer">
                       <button
@@ -956,10 +1042,18 @@ export function AccountsView({
               <div className="account-card-header-actions">
                 <span
                   className={`status-tag ${
-                    selectedGroup.primary.archived ? "status-warning" : "status-ok"
+                    selectedGroup.allRenewed
+                      ? "status-ok"
+                      : selectedGroup.someRenewed
+                        ? "status-warning"
+                        : "status-pending"
                   }`}
                 >
-                  {selectedGroup.primary.archived ? "Archived" : "Active"}
+                  {selectedGroup.allRenewed
+                    ? "Renewed"
+                    : selectedGroup.someRenewed
+                      ? `${selectedGroup.renewedPlatforms.size}/${selectedGroup.platforms.length} Renewed`
+                      : "Pending"}
                 </span>
                 <button
                   type="button"
