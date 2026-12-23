@@ -1,7 +1,7 @@
 # Dashboard Phase 3: Lightweight SVG Donut Overview, Renewal Timeline & Cross-Platform Audit
 
 **Master Plan:** `.agents/memory/plans/dashboard-ui-plan.md`
-**Status:** PENDING
+**Status:** FINISHED
 
 ## Selected Skills for This Phase
 - `frontend/desktop-ui-architect`: Implements the 2-column analytical split (`Account Overview` + `Renewal Timeline`) with `tabular-nums` alignment and independent overflow handling.
@@ -24,6 +24,6 @@
    - Verify Vite production bundle stays lean (< 250 kB JS / < 15 kB CSS) and zero polling/heavy rendering exists.
 
 ## Success & Verification Criteria
-- [ ] `npm run typecheck && npm run lint && npm run format:check && npm run build && npm test` all pass.
-- [ ] Pure SVG donut chart unit-tested for `0%`, partial `%`, and `100%` states.
-- [ ] Dashboard verified across `360px`–`2560px` with zero horizontal scroll and crisp SVG rendering.
+- [x] `npm run typecheck && npm run lint && npm run format:check && npm run build && npm test` all pass.
+- [x] Pure SVG donut chart unit-tested for `0%`, partial `%`, and `100%` states.
+- [x] Dashboard verified across `360px`–`2560px` with zero horizontal scroll and crisp SVG rendering.
