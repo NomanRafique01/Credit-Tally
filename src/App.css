@@ -177,23 +177,23 @@ h2 {
 
 h1 {
   max-width: 720px;
-  margin-top: 12px;
-  font-size: clamp(2rem, 1.5rem + 2vw, 3.4rem);
+  margin-top: var(--space-xs);
+  font-size: var(--font-size-hero);
   line-height: 1.02;
 }
 
 h2 {
   max-width: 620px;
-  margin-top: 12px;
-  font-size: clamp(1.5rem, 1.2rem + 1vw, 2.1rem);
+  margin-top: var(--space-xs);
+  font-size: var(--font-size-2xl);
   line-height: 1.1;
 }
 
 .header-copy {
-  max-width: 620px;
-  margin-top: 18px;
+  max-width: 65ch;
+  margin-top: var(--space-sm);
   color: var(--color-text-secondary);
-  font-size: 17px;
+  font-size: var(--font-size-base);
   line-height: 1.55;
 }
 
@@ -208,18 +208,18 @@ h2 {
 }
 
 .foundation-panel {
-  margin-top: clamp(42px, 7vw, 80px);
+  margin-top: var(--space-xl);
   border: 1px solid var(--color-border);
   border-left: 4px solid var(--color-primary);
-  padding: clamp(24px, 4vw, 46px);
+  padding: var(--space-md) var(--space-lg);
   background: var(--color-surface);
 }
 
 .foundation-panel p {
-  max-width: 680px;
-  margin: 18px 0 0;
+  max-width: 65ch;
+  margin: var(--space-sm) 0 0;
   color: var(--color-text-secondary);
-  font-size: 16px;
+  font-size: var(--font-size-base);
   line-height: 1.6;
 }
 
@@ -252,7 +252,7 @@ h2 {
 .metric-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin-top: 24px;
+  margin-top: var(--space-md);
   border: 1px solid var(--color-border);
   background: var(--color-bg-secondary);
 }
@@ -260,9 +260,10 @@ h2 {
 .metric-strip > div {
   display: grid;
   gap: 4px;
+  min-width: 0;
   min-height: 96px;
   align-content: center;
-  padding: 18px 22px;
+  padding: var(--space-sm) var(--space-md);
   border-right: 1px solid var(--color-border);
 }
 
@@ -272,14 +273,51 @@ h2 {
 
 .metric-strip strong {
   color: var(--color-text-primary);
-  font-size: 30px;
+  font-size: var(--font-size-xl);
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 
 .metric-strip span {
   color: var(--color-text-secondary);
-  font-size: 13px;
+  font-size: var(--font-size-sm);
+}
+
+@container workspace (max-width: 640px) {
+  .workspace-header {
+    display: block;
+  }
+
+  .header-status {
+    margin-top: var(--space-sm);
+  }
+
+  .metric-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .metric-strip > div:nth-child(2) {
+    border-right: 0;
+  }
+
+  .metric-strip > div:nth-child(-n + 2) {
+    border-bottom: 1px solid var(--color-border);
+  }
+}
+
+@container workspace (max-width: 340px) {
+  .metric-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .metric-strip > div {
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .metric-strip > div:last-child {
+    border-bottom: 0;
+  }
 }
 
 @media (max-width: 920px) {
