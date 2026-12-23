@@ -64,10 +64,17 @@ export function SettingsIcon(props: IconProps) {
   );
 }
 
-export const NAVIGATION_ICONS: Record<TallyNavItem, (props: IconProps) => React.JSX.Element> = {
-  Dashboard: DashboardIcon,
-  Profiles: ProfilesIcon,
-  Notifications: NotificationsIcon,
-  Calendar: CalendarIcon,
-  Settings: SettingsIcon,
-};
+export function NavigationIcon({ item, ...props }: IconProps & { item: TallyNavItem }) {
+  switch (item) {
+    case "Dashboard":
+      return <DashboardIcon {...props} />;
+    case "Profiles":
+      return <ProfilesIcon {...props} />;
+    case "Notifications":
+      return <NotificationsIcon {...props} />;
+    case "Calendar":
+      return <CalendarIcon {...props} />;
+    case "Settings":
+      return <SettingsIcon {...props} />;
+  }
+}
