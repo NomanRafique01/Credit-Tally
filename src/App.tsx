@@ -16,7 +16,7 @@ import "./App.css";
 
 function App() {
   const [activeNav, setActiveNav] = useState<TallyNavItem>("Dashboard");
-  const [accountsFilter, setAccountsFilter] = useState<AccountFilter>("all");
+  const [profilesFilter, setProfilesFilter] = useState<AccountFilter>("all");
   const {
     profiles,
     entries,
@@ -27,7 +27,6 @@ function App() {
     upcomingRenewal,
     timelineItems,
     saveProfile,
-    toggleArchiveProfile,
     saveEntry,
     logUsage,
     resetEntry,
@@ -38,9 +37,9 @@ function App() {
   const reminderCount = summary.upcoming_count + summary.overdue_count;
   const isDashboard = activeNav === "Dashboard";
 
-  function openAccounts(filter: AccountFilter = "all") {
-    setAccountsFilter(filter);
-    setActiveNav("Accounts");
+  function openProfiles(filter: AccountFilter = "all") {
+    setProfilesFilter(filter);
+    setActiveNav("Profiles");
   }
 
   return (
@@ -110,17 +109,16 @@ function App() {
               kpiMetrics={kpiMetrics}
               upcomingRenewal={upcomingRenewal}
               timelineItems={timelineItems}
-              onNavigateAccounts={openAccounts}
+              onNavigateAccounts={openProfiles}
               onNavigateCalendar={() => setActiveNav("Calendar")}
             />
-          ) : activeNav === "Accounts" || activeNav === "Profiles" ? (
+          ) : activeNav === "Profiles" ? (
             <AccountsView
               profiles={profiles}
               entries={entries}
-              filter={activeNav === "Profiles" ? "all" : accountsFilter}
-              onFilterChange={setAccountsFilter}
+              filter={profilesFilter}
+              onFilterChange={setProfilesFilter}
               onSaveProfile={saveProfile}
-              onToggleArchiveProfile={toggleArchiveProfile}
               onSaveEntry={saveEntry}
               onLogUsage={logUsage}
               onResetEntry={resetEntry}
