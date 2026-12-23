@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { NAVIGATION_ICONS } from "./components/Icons";
+import { NavigationIcon } from "./components/Icons";
 import { TALLY_APP_NAME, TALLY_NAVIGATION, type TallyNavItem } from "./lib/appMetadata";
 import "./App.css";
 
@@ -22,7 +22,7 @@ function App() {
       <aside className="app-rail" aria-label="Primary navigation">
         <div className="brand-lockup">
           <div className="brand-mark" aria-hidden="true">
-            T
+            CT
           </div>
           <div>
             <p className="brand-name">{TALLY_APP_NAME}</p>
@@ -32,7 +32,6 @@ function App() {
 
         <nav className="navigation-list">
           {TALLY_NAVIGATION.map((item) => {
-            const Icon = NAVIGATION_ICONS[item];
             const isActive = item === activeNav;
             return (
               <button
@@ -43,7 +42,7 @@ function App() {
                 type="button"
               >
                 <span className="navigation-glyph" aria-hidden="true">
-                  <Icon />
+                  <NavigationIcon item={item} />
                 </span>
                 <span>{item}</span>
               </button>
@@ -60,7 +59,7 @@ function App() {
       <main className="workspace">
         <header className="workspace-header">
           <div>
-            <p className="workspace-context">TALLY workspace</p>
+            <p className="workspace-context">Credit Tally workspace</p>
             <h1>Track. Organize. Never miss a renewal.</h1>
             <p className="header-copy">A quiet local home for profiles, credits, and expected reset times.</p>
           </div>
