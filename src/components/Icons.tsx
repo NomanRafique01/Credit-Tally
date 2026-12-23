@@ -144,7 +144,7 @@ export function NavigationIcon({ item, ...props }: IconProps & { item: TallyNavI
       return <DashboardIcon {...props} />;
     case "Profiles":
       return <ProfilesIcon {...props} />;
-    case "Reminders":
+    case "Notifications":
       return <RemindersIcon {...props} />;
     case "Calendar":
       return <CalendarIcon {...props} />;

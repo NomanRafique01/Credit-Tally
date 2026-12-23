@@ -3,7 +3,7 @@ export const TALLY_APP_NAME = "Credit Tally";
 export const TALLY_NAVIGATION = [
   "Dashboard",
   "Profiles",
-  "Reminders",
+  "Notifications",
   "Calendar",
   "Settings",
 ] as const;

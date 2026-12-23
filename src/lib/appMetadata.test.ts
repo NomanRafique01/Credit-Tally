@@ -8,7 +8,7 @@ describe("Credit Tally foundation metadata", () => {
     expect(TALLY_NAVIGATION).toEqual([
       "Dashboard",
       "Profiles",
-      "Reminders",
+      "Notifications",
       "Calendar",
       "Settings",
     ]);
