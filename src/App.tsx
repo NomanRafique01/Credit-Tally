@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { TALLY_APP_NAME, TALLY_NAVIGATION } from "./lib/appMetadata";
+import { NAVIGATION_ICONS } from "./components/Icons";
+import { TALLY_APP_NAME, TALLY_NAVIGATION, type TallyNavItem } from "./lib/appMetadata";
 import "./App.css";
 
 type AppInfo = {
@@ -10,6 +11,7 @@ type AppInfo = {
 
 function App() {
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
+  const [activeNav, setActiveNav] = useState<TallyNavItem>("Dashboard");
 
   useEffect(() => {
     void invoke<AppInfo>("app_info").then(setAppInfo);
@@ -29,14 +31,24 @@ function App() {
         </div>
 
         <nav className="navigation-list">
-          {TALLY_NAVIGATION.map((item, index) => (
-            <button className={`navigation-item${index === 0 ? " is-active" : ""}`} key={item} type="button">
-              <span className="navigation-glyph" aria-hidden="true">
-                {item.slice(0, 1)}
-              </span>
-              <span>{item}</span>
-            </button>
-          ))}
+          {TALLY_NAVIGATION.map((item) => {
+            const Icon = NAVIGATION_ICONS[item];
+            const isActive = item === activeNav;
+            return (
+              <button
+                aria-current={isActive ? "page" : undefined}
+                className={`navigation-item${isActive ? " is-active" : ""}`}
+                key={item}
+                onClick={() => setActiveNav(item)}
+                type="button"
+              >
+                <span className="navigation-glyph" aria-hidden="true">
+                  <Icon />
+                </span>
+                <span>{item}</span>
+              </button>
+            );
+          })}
         </nav>
 
         <div className="rail-footer">
