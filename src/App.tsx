@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { useState } from "react";
+import appIconUrl from "./assets/app-icon.png";
 import { AccountOverviewCard } from "./components/AccountOverviewCard";
-import { BrandLogoIcon, NavigationIcon } from "./components/Icons";
+import { NavigationIcon } from "./components/Icons";
 import { KpiStrip, type KpiMetrics } from "./components/KpiStrip";
 import { ReminderCallout } from "./components/ReminderCallout";
 import { RenewalTimelineCard, type RenewalTimelineItem } from "./components/RenewalTimelineCard";
@@ -15,13 +15,7 @@ import {
 } from "./lib/appMetadata";
 import "./App.css";
 
-type AppInfo = {
-  name: string;
-  version: string;
-};
-
 function App() {
-  const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
   const [activeNav, setActiveNav] = useState<TallyNavItem>("Dashboard");
   const [searchQuery, setSearchQuery] = useState("");
   const reminderCount = 0;
@@ -36,21 +30,12 @@ function App() {
     ? timelineItems.filter((item) => item.title.toLowerCase().includes(searchQuery.trim().toLowerCase()))
     : timelineItems;
 
-  useEffect(() => {
-    void invoke<AppInfo>("app_info").then(setAppInfo);
-  }, []);
-
   return (
     <div className="app-shell">
       <aside className="app-rail" aria-label="Primary navigation">
         <div className="brand-lockup">
-          <div className="brand-mark" aria-hidden="true">
-            <BrandLogoIcon />
-          </div>
-          <div>
-            <p className="brand-name">{TALLY_APP_NAME}</p>
-            <p className="brand-subtitle">Renewal tracker</p>
-          </div>
+          <img className="brand-mark-img" src={appIconUrl} alt="" width={38} height={38} />
+          <p className="brand-name">{TALLY_APP_NAME}</p>
         </div>
 
         <nav className="navigation-list" aria-label="Workspace sections">
@@ -96,11 +81,6 @@ function App() {
               );
             })}
           </nav>
-
-          <div className="rail-footer">
-            <span className="system-dot" aria-hidden="true" />
-            <span>{appInfo ? `${appInfo.name} ${appInfo.version}` : "Local data only"}</span>
-          </div>
         </div>
       </aside>
 

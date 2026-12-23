@@ -14,14 +14,15 @@
 html,
 body,
 #root {
-  min-width: 100%;
-  min-height: 100%;
+  width: 100%;
+  height: 100%;
   margin: 0;
+  overflow: hidden;
 }
 
 body {
-  min-height: 100svh;
-  overflow-x: hidden;
+  height: 100svh;
+  overflow: hidden;
   background: var(--color-bg);
 }
 
@@ -36,16 +37,18 @@ button:focus-visible {
 
 .app-shell {
   display: grid;
-  grid-template-columns: clamp(196px, 18vw, 248px) minmax(0, 1fr);
-  min-height: 100svh;
+  grid-template-columns: clamp(190px, 17vw, 240px) minmax(0, 1fr);
+  height: 100svh;
+  overflow: hidden;
 }
 
 .app-rail {
   display: flex;
-  min-height: 100svh;
+  height: 100svh;
   flex-direction: column;
-  gap: var(--space-md);
-  padding: var(--space-md) var(--space-xs) var(--space-sm);
+  gap: clamp(10px, 1.8vh, 22px);
+  padding: clamp(14px, 2.2vh, 24px) var(--space-xs) clamp(12px, 1.8vh, 18px);
+  overflow: hidden;
   color: var(--color-rail-text);
   background: linear-gradient(180deg, var(--color-rail) 0%, var(--color-rail-deep) 100%);
 }
@@ -53,18 +56,16 @@ button:focus-visible {
 .brand-lockup {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  padding: 0 6px;
 }
 
-.brand-mark {
-  display: grid;
-  width: 42px;
-  height: 42px;
-  place-items: center;
-  border: 1px solid var(--color-rail-mark);
-  color: var(--color-white);
-  font-size: 20px;
-  font-weight: 700;
+.brand-mark-img {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  object-fit: contain;
 }
 
 .brand-name,
@@ -169,16 +170,20 @@ button:focus-visible {
 .main-column {
   display: flex;
   min-width: 0;
+  min-height: 0;
+  height: 100svh;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .top-bar {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-sm);
   border-bottom: 1px solid var(--color-border);
-  padding: 12px var(--space-lg);
+  padding: clamp(8px, 1.2vh, 12px) clamp(16px, 2.2vw, 28px);
   background: var(--color-surface);
 }
 
@@ -311,11 +316,14 @@ button:focus-visible {
   container-type: inline-size;
   container-name: workspace;
   display: grid;
-  gap: var(--space-sm);
-  align-content: start;
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  gap: clamp(10px, 1.5vh, 18px);
   width: min(100%, 1440px);
   margin: 0 auto;
-  padding: var(--space-md) var(--space-lg);
+  padding: clamp(12px, 1.8vh, 22px) clamp(16px, 2.2vw, 28px);
+  overflow: hidden;
 }
 
 .welcome-banner {
@@ -324,7 +332,7 @@ button:focus-visible {
   justify-content: space-between;
   gap: var(--space-md);
   border-radius: 14px;
-  padding: var(--space-md) var(--space-lg);
+  padding: clamp(14px, 2vh, 22px) clamp(18px, 2.4vw, 28px);
   color: var(--color-white);
   background: linear-gradient(115deg, var(--color-cobalt-start) 0%, var(--color-cobalt-end) 100%);
 }
@@ -355,12 +363,12 @@ button:focus-visible {
 .kpi-card {
   display: flex;
   min-width: 0;
-  min-height: 84px;
+  min-height: clamp(64px, 9.5vh, 84px);
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   border: 1px solid var(--color-border);
   border-radius: 12px;
-  padding: 14px 16px;
+  padding: clamp(10px, 1.4vh, 14px) 14px;
   color: var(--color-text-primary);
   background: var(--color-surface);
   cursor: pointer;
@@ -509,6 +517,7 @@ button:focus-visible {
 
 .dashboard-split {
   display: grid;
+  min-height: 0;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-sm);
   align-items: stretch;
@@ -517,12 +526,14 @@ button:focus-visible {
 .dashboard-card {
   display: flex;
   min-width: 0;
+  min-height: 0;
   flex-direction: column;
-  gap: var(--space-sm);
+  gap: clamp(8px, 1.2vh, 14px);
   border: 1px solid var(--color-border);
   border-radius: 12px;
-  padding: 18px 20px;
+  padding: clamp(12px, 1.8vh, 18px) clamp(14px, 1.8vw, 20px);
   background: var(--color-surface);
+  overflow: hidden;
 }
 
 .dashboard-card-header {
@@ -575,18 +586,25 @@ button:focus-visible {
 
 .overview-body {
   display: flex;
+  flex: 1;
+  min-height: 0;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-around;
-  gap: var(--space-md);
-  padding: var(--space-xs) 0;
+  gap: var(--space-sm);
+  padding: 0;
 }
 
 .donut-wrap {
   position: relative;
-  width: 160px;
-  height: 160px;
+  width: clamp(112px, 17vh, 156px);
+  height: clamp(112px, 17vh, 156px);
   flex-shrink: 0;
+}
+
+.donut-wrap svg {
+  width: 100%;
+  height: 100%;
 }
 
 .donut-center {
@@ -666,7 +684,8 @@ button:focus-visible {
 
 .timeline-empty {
   display: grid;
-  min-height: 150px;
+  flex: 1;
+  min-height: 0;
   place-items: center;
   text-align: center;
   color: var(--color-text-secondary);
@@ -968,7 +987,7 @@ h2 {
     justify-content: center;
   }
 
-  .brand-lockup > div:last-child,
+  .brand-lockup > .brand-name,
   .navigation-label,
   .nav-badge,
   .rail-footer {
@@ -983,15 +1002,28 @@ h2 {
 
 @media (max-width: 680px) {
   .app-shell {
-    display: block;
+    display: flex;
+    flex-direction: column;
+    height: 100svh;
+    overflow: hidden;
   }
 
   .app-rail {
-    min-height: auto;
+    height: auto;
     flex-direction: row;
     align-items: center;
-    gap: 16px;
-    padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-left)) 12px;
+    gap: 12px;
+    padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-left)) 8px;
+  }
+
+  .brand-lockup > .brand-name {
+    display: none;
+  }
+
+  .main-column {
+    flex: 1;
+    height: auto;
+    min-height: 0;
   }
 
   .navigation-list {
