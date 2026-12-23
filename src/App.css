@@ -46,11 +46,33 @@ button:focus-visible {
   display: flex;
   height: 100svh;
   flex-direction: column;
-  gap: clamp(10px, 1.8vh, 22px);
-  padding: max(10px, env(safe-area-inset-top)) var(--space-xs) clamp(12px, 1.8vh, 18px);
+  gap: clamp(10px, 1.8vh, 20px);
+  padding: max(12px, env(safe-area-inset-top)) var(--space-xs) clamp(12px, 1.8vh, 18px);
   overflow: hidden;
   color: var(--color-rail-text);
   background: linear-gradient(180deg, var(--color-rail) 0%, var(--color-rail-deep) 100%);
+}
+
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 6px;
+}
+
+.brand-mark-img {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  background: transparent;
+  object-fit: contain;
+}
+
+.brand-name {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: 750;
+  letter-spacing: 0.02em;
 }
 
 .navigation-list {
@@ -966,6 +988,11 @@ h2 {
     padding-inline: 10px;
   }
 
+  .brand-lockup {
+    justify-content: center;
+  }
+
+  .brand-lockup > .brand-name,
   .navigation-label,
   .nav-badge,
   .rail-footer {
@@ -992,6 +1019,10 @@ h2 {
     align-items: center;
     gap: 12px;
     padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-left)) 8px;
+  }
+
+  .brand-lockup > .brand-name {
+    display: none;
   }
 
   .main-column {

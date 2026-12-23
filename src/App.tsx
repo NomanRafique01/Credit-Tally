@@ -1,17 +1,21 @@
 import { useState } from "react";
+import appIconUrl from "./assets/app-icon.png";
 import { AccountOverviewCard } from "./components/AccountOverviewCard";
 import { NavigationIcon } from "./components/Icons";
 import { KpiStrip, type KpiMetrics } from "./components/KpiStrip";
 import { ReminderCallout } from "./components/ReminderCallout";
 import { RenewalTimelineCard, type RenewalTimelineItem } from "./components/RenewalTimelineCard";
-import { TopBar } from "./components/TopBar";
 import { WelcomeBanner } from "./components/WelcomeBanner";
-import { TALLY_FOOTER_NAVIGATION, TALLY_NAVIGATION, type TallyNavItem } from "./lib/appMetadata";
+import {
+  TALLY_APP_NAME,
+  TALLY_FOOTER_NAVIGATION,
+  TALLY_NAVIGATION,
+  type TallyNavItem,
+} from "./lib/appMetadata";
 import "./App.css";
 
 function App() {
   const [activeNav, setActiveNav] = useState<TallyNavItem>("Dashboard");
-  const [searchQuery, setSearchQuery] = useState("");
   const reminderCount = 0;
   const kpiMetrics: KpiMetrics = {
     totalAccounts: 0,
@@ -20,13 +24,15 @@ function App() {
     renewedCredits: 0,
   };
   const timelineItems: RenewalTimelineItem[] = [];
-  const filteredTimeline = searchQuery.trim()
-    ? timelineItems.filter((item) => item.title.toLowerCase().includes(searchQuery.trim().toLowerCase()))
-    : timelineItems;
 
   return (
     <div className="app-shell">
       <aside className="app-rail" aria-label="Primary navigation">
+        <div className="brand-lockup">
+          <img className="brand-mark-img" src={appIconUrl} alt="" width={44} height={44} />
+          <p className="brand-name">{TALLY_APP_NAME}</p>
+        </div>
+
         <nav className="navigation-list" aria-label="Workspace sections">
           {TALLY_NAVIGATION.map((item) => {
             const isActive = item === activeNav;
@@ -74,14 +80,6 @@ function App() {
       </aside>
 
       <div className="main-column">
-        <TopBar
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          reminderCount={reminderCount}
-          onOpenReminders={() => setActiveNav("Reminders")}
-          onOpenProfiles={() => setActiveNav("Profiles")}
-        />
-
         <main className="workspace">
           <WelcomeBanner />
 
@@ -105,7 +103,7 @@ function App() {
               inactiveAccounts={kpiMetrics.inactiveAccounts}
               onViewAll={() => setActiveNav("Accounts")}
             />
-            <RenewalTimelineCard items={filteredTimeline} onViewCalendar={() => setActiveNav("Calendar")} />
+            <RenewalTimelineCard items={timelineItems} onViewCalendar={() => setActiveNav("Calendar")} />
           </div>
         </main>
       </div>
