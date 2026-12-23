@@ -4,6 +4,13 @@ import appIconUrl from "./assets/app-icon.png";
 import { NavigationIcon } from "./components/Icons";
 import { RenewalBannerStack, type RenewalBannerItem } from "./components/RenewalBanner";
 import {
+  appendNotificationHistory,
+  clearNotificationHistory,
+  loadNotificationHistory,
+  loadSampleNotificationHistory,
+  type NotificationHistoryItem,
+} from "./lib/notificationHistory";
+import {
   TALLY_APP_NAME,
   TALLY_FOOTER_NAVIGATION,
   TALLY_NAVIGATION,
@@ -21,6 +28,9 @@ function App() {
   const [profilesFilter, setProfilesFilter] = useState<AccountFilter>("all");
   const [profilesSearch, setProfilesSearch] = useState("");
   const [renewalBanners, setRenewalBanners] = useState<RenewalBannerItem[]>([]);
+  const [notificationHistory, setNotificationHistory] = useState<NotificationHistoryItem[]>(() =>
+    loadNotificationHistory(),
+  );
   const seenNotificationIds = useRef<Set<number> | null>(null);
   const {
     profiles,
@@ -32,6 +42,7 @@ function App() {
     upcomingRenewal,
     timelineItems,
     saveProfile,
+    removeProfile,
     saveEntry,
     logUsage,
     resetEntry,
@@ -44,6 +55,24 @@ function App() {
 
   const pushRenewalBanner = useCallback((banner: RenewalBannerItem) => {
     setRenewalBanners((prev) => (prev.some((item) => item.id === banner.id) ? prev : [...prev, banner]));
+    setNotificationHistory((prev) =>
+      appendNotificationHistory(prev, {
+        id: banner.id,
+        accountName: banner.accountName,
+        platformName: banner.platformName,
+        detail: banner.detail ?? "Credits reset and ready to use.",
+        firedAt: new Date().toISOString(),
+        notificationId: banner.notificationId,
+      }),
+    );
+  }, []);
+
+  const handleClearHistory = useCallback(() => {
+    setNotificationHistory(clearNotificationHistory());
+  }, []);
+
+  const handleLoadSampleHistory = useCallback(() => {
+    setNotificationHistory(loadSampleNotificationHistory());
   }, []);
 
   const dismissRenewalBanner = useCallback(
@@ -109,19 +138,6 @@ function App() {
     [profiles, pushRenewalBanner, resetEntry],
   );
 
-  function triggerTestRenewalBanner() {
-    const sampleEntry = entries[0];
-    const sampleProfile = sampleEntry
-      ? profiles.find((p) => p.id === sampleEntry.profile_id)
-      : profiles[0];
-    pushRenewalBanner({
-      id: `test-${Date.now()}`,
-      accountName: sampleProfile?.name ?? "Personal",
-      platformName: sampleProfile?.provider ?? sampleEntry?.label ?? "Claude",
-      detail: "Credits reset · Next renewal cycle started.",
-    });
-  }
-
   function openProfiles(filter: AccountFilter = "all", search = "") {
     setProfilesFilter(filter);
     setProfilesSearch(search);
@@ -151,7 +167,7 @@ function App() {
                   <NavigationIcon item={item} />
                 </span>
                 <span className="navigation-label">{item}</span>
-                {item === "Reminders" && reminderCount > 0 ? (
+                {item === "Notifications" && reminderCount > 0 ? (
                   <span className="nav-badge">{reminderCount}</span>
                 ) : null}
               </button>
@@ -184,13 +200,6 @@ function App() {
 
       <div className="main-column">
         <header className="window-titlebar" data-tauri-drag-region>
-          <button
-            type="button"
-            className="temp-banner-test-btn"
-            onClick={triggerTestRenewalBanner}
-          >
-            Test Renewal Banner
-          </button>
           <div className="window-controls">
             <button
               type="button"
@@ -269,6 +278,7 @@ function App() {
               initialSearch={profilesSearch}
               onFilterChange={setProfilesFilter}
               onSaveProfile={saveProfile}
+              onDeleteProfile={removeProfile}
               onSaveEntry={saveEntry}
               onLogUsage={logUsage}
               onResetEntry={handleResetEntry}
@@ -276,13 +286,12 @@ function App() {
             />
           ) : activeNav === "Calendar" ? (
             <CalendarView profiles={profiles} entries={entries} onResetEntry={handleResetEntry} />
-          ) : activeNav === "Reminders" ? (
+          ) : activeNav === "Notifications" ? (
             <NotificationsView
-              profiles={profiles}
-              entries={entries}
-              notifications={notifications}
-              onAcknowledge={ackNotification}
-              onResetEntry={handleResetEntry}
+              history={notificationHistory}
+              onClearHistory={handleClearHistory}
+              onLoadSamples={handleLoadSampleHistory}
+              onOpenAccount={(accountName) => openProfiles("all", accountName)}
             />
           ) : (
             <section className="empty-state-card">

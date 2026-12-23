@@ -162,6 +162,10 @@ export function archiveProfile(profileId: number, archived = true): Promise<void
   return callCommand<void>("archive_profile", { profileId, archived });
 }
 
+export function deleteProfile(profileId: number): Promise<void> {
+  return callCommand<void>("delete_profile", { profileId });
+}
+
 export function listCreditEntries(profileId?: number): Promise<CreditEntry[]> {
   return callCommand<CreditEntry[]>("list_credit_entries", {
     profileId: profileId ?? null,

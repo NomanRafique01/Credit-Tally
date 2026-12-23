@@ -85,6 +85,7 @@ pub fn run() {
             commands::create_profile,
             commands::update_profile,
             commands::archive_profile,
+            commands::delete_profile,
             commands::list_credit_entries,
             commands::upsert_credit_entry,
             commands::adjust_usage,

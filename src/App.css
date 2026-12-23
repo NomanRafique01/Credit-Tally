@@ -1994,6 +1994,38 @@ h2 {
   background: var(--color-primary-subtle);
 }
 
+.account-card-delete-btn {
+  display: inline-flex;
+  height: 26px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(185, 28, 28, 0.25);
+  border-radius: 8px;
+  padding: 0 10px;
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+}
+
+.account-card-delete-btn:hover {
+  border-color: var(--color-danger);
+  color: #ffffff;
+  background: var(--color-danger);
+}
+
+.account-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
 .account-card-body-btn {
   display: flex;
   width: 100%;
@@ -2914,24 +2946,181 @@ h2 {
   cursor: pointer;
 }
 
-.temp-banner-test-btn {
-  -webkit-app-region: no-drag;
-  margin-right: 10px;
-  padding: 4px 10px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 6px;
-  background: var(--color-rail);
-  color: var(--color-rail-text);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease;
+.history-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.temp-banner-test-btn:hover {
-  background: var(--color-rail-active);
-  border-color: var(--color-rail-mark);
+.clear-history-btn {
+  padding: 5px 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 7px;
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.clear-history-btn:hover:not(:disabled) {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+  background: var(--color-danger-bg);
+}
+
+.clear-history-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.history-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 10px;
+  background: var(--color-surface);
+}
+
+.history-item-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: rgba(15, 118, 110, 0.1);
+  color: var(--color-primary);
+}
+
+.history-item-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.profiles-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  max-width: 420px;
+  min-height: 260px;
+  margin: clamp(32px, 10vh, 96px) auto 0;
+  padding: 28px 24px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 14px;
+  background: var(--color-surface);
+}
+
+.profiles-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: rgba(15, 118, 110, 0.1);
+  color: var(--color-primary);
+}
+
+.profiles-empty-state h2 {
+  margin: 0 0 6px;
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.profiles-empty-state p {
+  margin: 0 0 18px;
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+.profiles-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.confirm-delete-modal {
+  max-width: 440px;
+}
+
+.confirm-delete-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid rgba(185, 28, 28, 0.22);
+  border-left: 3px solid var(--color-danger);
+  border-radius: 10px;
+  background: var(--color-danger-bg);
+}
+
+.confirm-delete-badge {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: var(--color-danger);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.confirm-delete-banner h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.confirm-delete-banner p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+}
+
+.btn-danger {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-danger);
+  border-radius: 9px;
+  padding: 0 16px;
+  background: var(--color-danger);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 140ms ease, opacity 140ms ease;
+}
+
+.btn-danger:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+.btn-danger:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 
 .renewal-banner-stack {

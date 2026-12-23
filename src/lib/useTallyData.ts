@@ -9,6 +9,7 @@ import {
   archiveProfile,
   createProfile,
   deleteCreditEntry,
+  deleteProfile,
   getDashboardSummary,
   isTauriRuntime,
   listCreditEntries,
@@ -248,6 +249,16 @@ export function useTallyData() {
     [refresh],
   );
 
+  const removeProfile = useCallback(
+    async (profileIds: number[]) => {
+      for (const id of profileIds) {
+        await deleteProfile(id);
+      }
+      await refresh();
+    },
+    [refresh],
+  );
+
   const ackNotification = useCallback(
     async (notificationId: number) => {
       await acknowledgeNotification(notificationId);
@@ -269,6 +280,7 @@ export function useTallyData() {
     refresh,
     saveProfile,
     toggleArchiveProfile,
+    removeProfile,
     saveEntry,
     logUsage,
     resetEntry,

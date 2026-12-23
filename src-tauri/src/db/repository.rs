@@ -135,6 +135,16 @@ impl Database {
         })
     }
 
+    pub fn delete_profile(&self, profile_id: i64) -> Result<(), DbError> {
+        self.with_conn(|conn| {
+            let affected = conn.execute("DELETE FROM profiles WHERE id = ?1", params![profile_id])?;
+            if affected == 0 {
+                return Err(DbError::NotFound(format!("profile {profile_id}")));
+            }
+            Ok(())
+        })
+    }
+
     pub fn list_credit_entries(
         &self,
         profile_id: Option<i64>,

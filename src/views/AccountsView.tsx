@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ACCOUNT_ICONS, AccountIcon } from "../components/AccountIcons";
-import { CalendarIcon, SearchIcon } from "../components/Icons";
+import { CalendarIcon, ProfilesIcon, SearchIcon } from "../components/Icons";
 import { PlatformIcon } from "../components/PlatformIcon";
 import type {
   CreditEntry,
@@ -18,6 +18,7 @@ type AccountsViewProps = {
   initialSearch?: string;
   onFilterChange: (filter: AccountFilter) => void;
   onSaveProfile: (input: ProfileInput) => Promise<Profile>;
+  onDeleteProfile: (profileIds: number[]) => Promise<void>;
   onSaveEntry: (input: CreditEntryInput) => Promise<CreditEntry>;
   onLogUsage: (entryId: number, delta: number) => Promise<CreditEntry>;
   onResetEntry: (entryId: number) => Promise<CreditEntry>;
@@ -280,6 +281,7 @@ export function AccountsView({
   initialSearch = "",
   onFilterChange,
   onSaveProfile,
+  onDeleteProfile,
   onSaveEntry,
   onLogUsage,
 }: AccountsViewProps) {
@@ -310,6 +312,12 @@ export function AccountsView({
 
   const [usageTarget, setUsageTarget] = useState<CreditEntry | null>(null);
   const [usageDelta, setUsageDelta] = useState("1");
+  const [pendingDeleteGroup, setPendingDeleteGroup] = useState<{
+    name: string;
+    profileIds: number[];
+    platformCount: number;
+  } | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const modalSheetRef = useRef<HTMLDivElement>(null);
@@ -757,15 +765,45 @@ export function AccountsView({
       </div>
 
       {profiles.length === 0 ? (
-        <section className="empty-state-card">
+        <section className="profiles-empty-state" aria-label="No profiles">
+          <div className="profiles-empty-icon" aria-hidden="true">
+            <ProfilesIcon width={24} height={24} />
+          </div>
           <h2>No profiles yet</h2>
           <p>
-            Create your first profile (for example OpenAI, Cursor, or AWS) to start tracking credit
-            limits and renewal dates.
+            Click Add Profile to create your first profile and start tracking platform credits and
+            renewals.
           </p>
           <button type="button" className="btn-primary" onClick={openNewProfile}>
-            Add your first profile
+            + Add Profile
           </button>
+        </section>
+      ) : groupedProfiles.length === 0 ? (
+        <section className="profiles-empty-state" aria-label="No matching profiles">
+          <div className="profiles-empty-icon" aria-hidden="true">
+            <SearchIcon width={22} height={22} />
+          </div>
+          <h2>No matching profiles</h2>
+          <p>
+            {searchQuery.trim()
+              ? `No profiles matched "${searchQuery.trim()}" in this view.`
+              : "No profiles match the selected filter."}
+          </p>
+          <div className="profiles-empty-actions">
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => {
+                setSearchQuery("");
+                onFilterChange("all");
+              }}
+            >
+              Clear Filters
+            </button>
+            <button type="button" className="btn-primary" onClick={openNewProfile}>
+              + Add Profile
+            </button>
+          </div>
         </section>
       ) : (
         <div className="accounts-stack">
@@ -819,13 +857,6 @@ export function AccountsView({
                         >
                           {primary.archived ? "Archived" : "Active"}
                         </span>
-                        <button
-                          type="button"
-                          className="account-card-edit-btn"
-                          onClick={() => openEditProfile(primary)}
-                        >
-                          Edit
-                        </button>
                       </div>
                     </div>
 
@@ -855,6 +886,29 @@ export function AccountsView({
                         <span className="account-card-empty-hint">Click to view renewals</span>
                       )}
                     </button>
+
+                    <div className="account-card-footer">
+                      <button
+                        type="button"
+                        className="account-card-edit-btn"
+                        onClick={() => openEditProfile(primary)}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="account-card-delete-btn"
+                        onClick={() =>
+                          setPendingDeleteGroup({
+                            name: primary.name,
+                            profileIds,
+                            platformCount: platforms.length,
+                          })
+                        }
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </article>
                 );
               })}
@@ -1540,6 +1594,74 @@ export function AccountsView({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      ) : null}
+
+      {pendingDeleteGroup ? (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={() => {
+            if (!deleteBusy) setPendingDeleteGroup(null);
+          }}
+        >
+          <div
+            className="modal-sheet confirm-delete-modal"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-profile-title"
+            aria-describedby="delete-profile-desc"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="confirm-delete-banner">
+              <div className="confirm-delete-badge" aria-hidden="true">
+                !
+              </div>
+              <div>
+                <h2 id="delete-profile-title">Delete {pendingDeleteGroup.name}?</h2>
+                <p id="delete-profile-desc">
+                  This will permanently remove {pendingDeleteGroup.name} and{" "}
+                  {pendingDeleteGroup.platformCount} linked{" "}
+                  {pendingDeleteGroup.platformCount === 1 ? "platform" : "platforms"} along with
+                  their renewal history.
+                </p>
+              </div>
+            </div>
+
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={deleteBusy}
+                onClick={() => setPendingDeleteGroup(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn-danger"
+                disabled={deleteBusy}
+                onClick={async () => {
+                  setDeleteBusy(true);
+                  try {
+                    const target = pendingDeleteGroup;
+                    await onDeleteProfile(target.profileIds);
+                    if (
+                      selectedProfileId !== null &&
+                      target.profileIds.includes(selectedProfileId)
+                    ) {
+                      setSelectedProfileId(null);
+                    }
+                    setPendingDeleteGroup(null);
+                  } finally {
+                    setDeleteBusy(false);
+                  }
+                }}
+              >
+                {deleteBusy ? "Deleting..." : "Delete Profile"}
+              </button>
+            </div>
           </div>
         </div>
       ) : null}
