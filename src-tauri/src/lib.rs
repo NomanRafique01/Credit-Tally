@@ -1,3 +1,6 @@
+pub mod db;
+
+use db::Database;
 use serde::Serialize;
 use tauri::{LogicalSize, Manager, Size};
 
@@ -45,6 +48,14 @@ pub fn compute_clamped_logical_size(
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
+            let data_dir = app
+                .path()
+                .app_data_dir()
+                .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
+            let database = Database::open(&data_dir.join("credit-tally.db"))
+                .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
+            app.manage(database);
+
             if let Some(window) = app.get_webview_window("main") {
                 if let Ok(Some(monitor)) = window.current_monitor() {
                     let size = monitor.size();
