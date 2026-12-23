@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { AccountOverviewCard } from "./components/AccountOverviewCard";
 import { BrandLogoIcon, NavigationIcon } from "./components/Icons";
 import { KpiStrip, type KpiMetrics } from "./components/KpiStrip";
 import { ReminderCallout } from "./components/ReminderCallout";
+import { RenewalTimelineCard, type RenewalTimelineItem } from "./components/RenewalTimelineCard";
 import { TopBar } from "./components/TopBar";
 import { WelcomeBanner } from "./components/WelcomeBanner";
 import {
@@ -29,6 +31,10 @@ function App() {
     inactiveAccounts: 0,
     renewedCredits: 0,
   };
+  const timelineItems: RenewalTimelineItem[] = [];
+  const filteredTimeline = searchQuery.trim()
+    ? timelineItems.filter((item) => item.title.toLowerCase().includes(searchQuery.trim().toLowerCase()))
+    : timelineItems;
 
   useEffect(() => {
     void invoke<AppInfo>("app_info").then(setAppInfo);
@@ -124,26 +130,14 @@ function App() {
             }}
           />
 
-          <section className="foundation-panel" aria-labelledby="foundation-title">
-            <div className="panel-status-label">
-              {appInfo ? `${appInfo.name} ${appInfo.version}` : "Local workspace ready"}
-            </div>
-            <h2 id="foundation-title">{activeNav}</h2>
-            <p>
-              Local SQLite storage is initialized. Account overview and renewal timeline cards will complete
-              the dashboard next.
-            </p>
-            <div className="panel-actions">
-              <button className="primary-action" type="button" onClick={() => setActiveNav("Accounts")}>
-                Add your first account
-              </button>
-              <span className="secondary-note">
-                {searchQuery.trim()
-                  ? `Filtering by "${searchQuery.trim()}"`
-                  : "No accounts have been added yet."}
-              </span>
-            </div>
-          </section>
+          <div className="dashboard-split">
+            <AccountOverviewCard
+              activeAccounts={kpiMetrics.activeAccounts}
+              inactiveAccounts={kpiMetrics.inactiveAccounts}
+              onViewAll={() => setActiveNav("Accounts")}
+            />
+            <RenewalTimelineCard items={filteredTimeline} onViewCalendar={() => setActiveNav("Calendar")} />
+          </div>
         </main>
       </div>
     </div>
