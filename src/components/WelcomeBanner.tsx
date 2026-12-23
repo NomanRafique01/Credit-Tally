@@ -32,8 +32,8 @@ export function WelcomeBanner() {
         fill="none"
         aria-hidden="true"
       >
-        <rect x="28" y="14" width="72" height="58" rx="10" fill="#eef4ff" fillOpacity="0.22" />
-        <rect x="28" y="14" width="72" height="17" rx="8" fill="#eef4ff" fillOpacity="0.3" />
+        <rect x="28" y="14" width="72" height="58" rx="10" fill="#fdf2f3" fillOpacity="0.22" />
+        <rect x="28" y="14" width="72" height="17" rx="8" fill="#fdf2f3" fillOpacity="0.3" />
         <line
           x1="45"
           y1="8"
@@ -54,10 +54,10 @@ export function WelcomeBanner() {
           strokeLinecap="round"
           strokeOpacity="0.8"
         />
-        <rect x="40" y="39" width="13" height="10" rx="2.5" fill="#eef4ff" fillOpacity="0.35" />
-        <rect x="57" y="39" width="13" height="10" rx="2.5" fill="#eef4ff" fillOpacity="0.35" />
-        <rect x="40" y="54" width="13" height="10" rx="2.5" fill="#eef4ff" fillOpacity="0.35" />
-        <circle cx="98" cy="62" r="20" fill="#05287a" stroke="#eef4ff" strokeWidth="2.5" />
+        <rect x="40" y="39" width="13" height="10" rx="2.5" fill="#fdf2f3" fillOpacity="0.35" />
+        <rect x="57" y="39" width="13" height="10" rx="2.5" fill="#fdf2f3" fillOpacity="0.35" />
+        <rect x="40" y="54" width="13" height="10" rx="2.5" fill="#fdf2f3" fillOpacity="0.35" />
+        <circle cx="98" cy="62" r="20" fill="#5c0b16" stroke="#fdf2f3" strokeWidth="2.5" />
         <path
           d="M98 52v11l6.5 4"
           stroke="#ffffff"
