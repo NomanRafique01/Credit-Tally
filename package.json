@@ -5,6 +5,7 @@
   "description": "Local-first credit and renewal tracker for Windows, macOS, and Linux.",
   "type": "module",
   "scripts": {
+    "start": "tauri dev",
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build",
