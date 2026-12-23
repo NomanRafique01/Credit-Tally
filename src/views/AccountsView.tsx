@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ACCOUNT_ICONS, AccountIcon } from "../components/AccountIcons";
-import { SearchIcon } from "../components/Icons";
+import { CalendarIcon, SearchIcon } from "../components/Icons";
 import { PlatformIcon } from "../components/PlatformIcon";
 import type {
   CreditEntry,
@@ -60,6 +60,12 @@ function loadCustomPlatforms(): string[] {
   }
 }
 
+function formatIsoToDmy(iso: string): string {
+  const match = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return iso;
+  return `${match[3]}.${match[2]}.${match[1]}`;
+}
+
 function todayDateInput(): string {
   const now = new Date();
   const y = now.getFullYear();
@@ -89,6 +95,40 @@ function formatAddedDateLabel(value: string): string {
     }
   }
   return value;
+}
+
+function buildCalendarCells(year: number, month: number) {
+  const firstDayOfWeek = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const daysInPrevMonth = new Date(year, month, 0).getDate();
+  const cells: Array<{ dateStr: string; day: number; outside: boolean }> = [];
+
+  for (let i = firstDayOfWeek - 1; i >= 0; i -= 1) {
+    const d = new Date(year, month - 1, daysInPrevMonth - i);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = d.getDate();
+    cells.push({ dateStr: `${y}-${m}-${String(day).padStart(2, "0")}`, day, outside: true });
+  }
+
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const m = String(month + 1).padStart(2, "0");
+    cells.push({
+      dateStr: `${year}-${m}-${String(day).padStart(2, "0")}`,
+      day,
+      outside: false,
+    });
+  }
+
+  const remaining = (7 - (cells.length % 7)) % 7;
+  for (let day = 1; day <= remaining; day += 1) {
+    const d = new Date(year, month + 1, day);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    cells.push({ dateStr: `${y}-${m}-${String(day).padStart(2, "0")}`, day, outside: true });
+  }
+
+  return cells;
 }
 
 function formatRenewalDateTime(isoOrDate: string): string {
@@ -154,6 +194,58 @@ function getPlatformRenewalInfo(profile: Profile, profileEntries: CreditEntry[])
   };
 }
 
+const ICON_TONES = [
+  "tone-crimson",
+  "tone-amber",
+  "tone-forest",
+  "tone-plum",
+  "tone-bronze",
+  "tone-teal",
+] as const;
+
+const PLATFORM_TONE_MAP: Record<string, string> = {
+  antigravity: "tone-crimson",
+  cursor: "tone-slate",
+  "claude code": "tone-amber",
+  codex: "tone-forest",
+  kiro: "tone-plum",
+  copilot: "tone-teal",
+  muse: "tone-berry",
+  openai: "tone-forest",
+  anthropic: "tone-amber",
+  aws: "tone-bronze",
+  vercel: "tone-slate",
+  supabase: "tone-teal",
+  cloudflare: "tone-amber",
+  figma: "tone-plum",
+  linear: "tone-berry",
+  github: "tone-slate",
+  netlify: "tone-teal",
+  replit: "tone-amber",
+  midjourney: "tone-plum",
+  windsurf: "tone-teal",
+};
+
+function getAccountToneClass(name: string, icon: string): string {
+  const seed = `${icon}:${name.trim().toLowerCase()}`;
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  return ICON_TONES[hash % ICON_TONES.length];
+}
+
+function getPlatformToneClass(platform: string): string {
+  const key = platform.trim().toLowerCase();
+  if (PLATFORM_TONE_MAP[key]) return PLATFORM_TONE_MAP[key];
+  let hash = 0;
+  for (let i = 0; i < key.length; i += 1) {
+    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  }
+  const all = ["tone-crimson", "tone-amber", "tone-forest", "tone-plum", "tone-bronze", "tone-teal", "tone-berry", "tone-slate"];
+  return all[hash % all.length];
+}
+
 function pickRandomIconId(): string {
   const idx = Math.floor(Math.random() * ACCOUNT_ICONS.length);
   return ACCOUNT_ICONS[idx]?.id ?? "person";
@@ -198,6 +290,16 @@ export function AccountsView({
   const [profileDraft, setProfileDraft] = useState<ProfileDraft>(EMPTY_PROFILE_DRAFT);
   const [customPlatforms, setCustomPlatforms] = useState<string[]>(() => loadCustomPlatforms());
   const [platformMenuOpen, setPlatformMenuOpen] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [monthMenuOpen, setMonthMenuOpen] = useState(false);
+  const [yearMenuOpen, setYearMenuOpen] = useState(false);
+  const [dateText, setDateText] = useState("");
+  const [dateFormatError, setDateFormatError] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [calendarMonth, setCalendarMonth] = useState(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() };
+  });
   const [addingCustomPlatform, setAddingCustomPlatform] = useState(false);
   const [newPlatformName, setNewPlatformName] = useState("");
 
@@ -208,57 +310,22 @@ export function AccountsView({
   const [usageDelta, setUsageDelta] = useState("1");
 
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const cardRefs = useRef<Map<number, HTMLElement>>(new Map());
+  const modalSheetRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (selectedProfileId === null) return;
-    const cardEl = cardRefs.current.get(selectedProfileId);
-    if (!cardEl) return;
-
-    const prefersReduced =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const behavior: ScrollBehavior = prefersReduced ? "auto" : "smooth";
-
-    const adjustScroll = () => {
-      const container = cardEl.closest(".workspace-scrollable") as HTMLElement | null;
-      if (!container) {
-        cardEl.scrollIntoView({ behavior, block: "nearest", inline: "nearest" });
-        return;
+    if (!calendarOpen) {
+      setMonthMenuOpen(false);
+      setYearMenuOpen(false);
+      return;
+    }
+    const rafId = window.requestAnimationFrame(() => {
+      const sheet = modalSheetRef.current;
+      if (sheet) {
+        sheet.scrollTo({ top: sheet.scrollHeight, behavior: "smooth" });
       }
-
-      const cardRect = cardEl.getBoundingClientRect();
-      const containerRect = container.getBoundingClientRect();
-      const margin = 16;
-
-      if (cardRect.height + margin * 2 > containerRect.height) {
-        const delta = cardRect.top - containerRect.top - margin;
-        if (Math.abs(delta) > 2) {
-          container.scrollBy({ top: delta, behavior });
-        }
-        return;
-      }
-
-      if (cardRect.bottom + margin > containerRect.bottom) {
-        container.scrollBy({
-          top: cardRect.bottom + margin - containerRect.bottom,
-          behavior,
-        });
-      } else if (cardRect.top - margin < containerRect.top) {
-        container.scrollBy({
-          top: cardRect.top - margin - containerRect.top,
-          behavior,
-        });
-      }
-    };
-
-    const rafId = window.requestAnimationFrame(adjustScroll);
-    const timerId = window.setTimeout(adjustScroll, 260);
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      window.clearTimeout(timerId);
-    };
-  }, [selectedProfileId]);
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [calendarOpen]);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -267,6 +334,10 @@ export function AccountsView({
         searchInputRef.current?.focus();
       } else if (event.key === "Escape") {
         setPlatformMenuOpen(false);
+        setMonthMenuOpen(false);
+        setYearMenuOpen(false);
+        setCalendarOpen(false);
+        setSelectedProfileId(null);
         setProfileModalOpen(false);
         setEntryModalOpen(false);
         setUsageTarget(null);
@@ -338,6 +409,11 @@ export function AccountsView({
     return Array.from(groups.values());
   }, [filteredProfiles]);
 
+  const selectedGroup = useMemo(() => {
+    if (selectedProfileId === null) return null;
+    return groupedProfiles.find((g) => g.profileIds.includes(selectedProfileId)) ?? null;
+  }, [groupedProfiles, selectedProfileId]);
+
   const availablePlatforms = useMemo(() => {
     const set = new Set<string>(PRESET_PLATFORMS);
     for (const p of customPlatforms) {
@@ -352,11 +428,20 @@ export function AccountsView({
   function openNewProfile() {
     setFormError(null);
     setPlatformMenuOpen(false);
+    setMonthMenuOpen(false);
+    setYearMenuOpen(false);
+    setCalendarOpen(false);
+    setDateFormatError(null);
+    setNameError(null);
     setAddingCustomPlatform(false);
     setNewPlatformName("");
+    const today = todayDateInput();
+    const now = new Date();
+    setDateText("");
+    setCalendarMonth({ year: now.getFullYear(), month: now.getMonth() });
     setProfileDraft({
       ...EMPTY_PROFILE_DRAFT,
-      addedDate: todayDateInput(),
+      addedDate: today,
       icon: pickRandomIconId(),
       queuedPlatforms: [],
     });
@@ -366,19 +451,57 @@ export function AccountsView({
   function openEditProfile(profile: Profile) {
     setFormError(null);
     setPlatformMenuOpen(false);
+    setMonthMenuOpen(false);
+    setYearMenuOpen(false);
+    setCalendarOpen(false);
+    setDateFormatError(null);
+    setNameError(null);
     setAddingCustomPlatform(false);
     setNewPlatformName("");
+    const resolvedDate = /^\d{4}-\d{2}-\d{2}$/.test(profile.category)
+      ? profile.category
+      : todayDateInput();
+    setDateText(formatIsoToDmy(resolvedDate));
+    const parsed = new Date(`${resolvedDate}T00:00:00`);
+    if (!Number.isNaN(parsed.getTime())) {
+      setCalendarMonth({ year: parsed.getFullYear(), month: parsed.getMonth() });
+    }
     setProfileDraft({
       id: profile.id,
       name: profile.name,
       provider: profile.provider || PRESET_PLATFORMS[0],
-      addedDate: /^\d{4}-\d{2}-\d{2}$/.test(profile.category)
-        ? profile.category
-        : todayDateInput(),
+      addedDate: resolvedDate,
       icon: profile.icon || pickRandomIconId(),
       queuedPlatforms: [],
     });
     setProfileModalOpen(true);
+  }
+
+  function handleManualDateChange(raw: string) {
+    setDateText(raw);
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      setDateFormatError(null);
+      setProfileDraft((prev) => ({ ...prev, addedDate: todayDateInput() }));
+      return;
+    }
+    const match = trimmed.match(/^(\d{2})[.\-/](\d{2})[.\-/](\d{4})$/);
+    if (!match) {
+      setDateFormatError("Use DD.MM.YYYY (e.g. 24.12.2026)");
+      return;
+    }
+    const d = Number(match[1]);
+    const m = Number(match[2]) - 1;
+    const y = Number(match[3]);
+    const parsed = new Date(y, m, d);
+    if (parsed.getFullYear() !== y || parsed.getMonth() !== m || parsed.getDate() !== d) {
+      setDateFormatError("Invalid calendar date — check day/month");
+      return;
+    }
+    const iso = `${match[3]}-${match[2]}-${match[1]}`;
+    setDateFormatError(null);
+    setProfileDraft((prev) => ({ ...prev, addedDate: iso }));
+    setCalendarMonth({ year: y, month: m });
   }
 
   function registerCustomPlatform(name: string) {
@@ -439,6 +562,14 @@ export function AccountsView({
 
   async function handleProfileSubmit(event: FormEvent) {
     event.preventDefault();
+    if (!profileDraft.name.trim()) {
+      setNameError("Please enter an account name.");
+      return;
+    }
+    if (dateFormatError) {
+      return;
+    }
+    setNameError(null);
     setBusy(true);
     setFormError(null);
     const currentPlatform =
@@ -638,17 +769,13 @@ export function AccountsView({
             </div>
 
             <div className="account-cards-grid">
-              {groupedProfiles.map(({ key, primary, platforms, profileIds, rows }) => {
+              {groupedProfiles.map(({ key, primary, platforms, profileIds }) => {
                 const isSelected =
                   selectedProfileId !== null && profileIds.includes(selectedProfileId);
 
                 return (
                   <article
                     key={key}
-                    ref={(el) => {
-                      if (el) cardRefs.current.set(primary.id, el);
-                      else cardRefs.current.delete(primary.id);
-                    }}
                     className={`account-card${isSelected ? " is-selected" : ""}${
                       primary.archived ? " is-archived" : ""
                     }`}
@@ -664,7 +791,13 @@ export function AccountsView({
                           )
                         }
                       >
-                        <span className="account-card-icon" aria-hidden="true">
+                        <span
+                          className={`account-card-icon ${getAccountToneClass(
+                            primary.name,
+                            primary.icon,
+                          )}`}
+                          aria-hidden="true"
+                        >
                           <AccountIcon name={primary.icon} width={22} height={22} />
                         </span>
                         <span className="account-card-identity">
@@ -703,7 +836,10 @@ export function AccountsView({
                       {platforms.length > 0 ? (
                         <div className="card-platforms-list" aria-label="Platforms">
                           {platforms.map((platform) => (
-                            <span key={platform} className="card-platform-pill">
+                            <span
+                              key={platform}
+                              className={`card-platform-pill ${getPlatformToneClass(platform)}`}
+                            >
                               <PlatformIcon platform={platform} width={14} height={14} />
                               <span>{platform}</span>
                             </span>
@@ -713,42 +849,6 @@ export function AccountsView({
                         <span className="account-card-empty-hint">Click to view renewals</span>
                       )}
                     </button>
-
-                    <div
-                      className={`account-renewal-drawer${isSelected ? " is-open" : ""}`}
-                      aria-hidden={!isSelected}
-                    >
-                      <div className="account-renewal-drawer-inner">
-                        <div className="account-renewal-panel">
-                          <div className="account-renewal-panel-title">Platform Renewals</div>
-                          <ul className="account-renewal-list">
-                            {rows.map((row) => {
-                              const info = getPlatformRenewalInfo(
-                                row,
-                                entriesByProfile.get(row.id) ?? [],
-                              );
-                              return (
-                                <li key={row.id} className="account-renewal-item">
-                                  <div className="account-renewal-row-top">
-                                    <span className="account-renewal-platform">
-                                      <PlatformIcon platform={info.platform} width={14} height={14} />
-                                      <span>{info.platform}</span>
-                                    </span>
-                                    <time className="account-renewal-time">{info.dateTimeLabel}</time>
-                                  </div>
-                                  <div className="account-renewal-bar-track" aria-hidden="true">
-                                    <div
-                                      className="account-renewal-bar-fill"
-                                      style={{ width: `${info.progressPct}%` }}
-                                    />
-                                  </div>
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        </div>
-                      </div>
-                    </div>
                   </article>
                 );
               })}
@@ -758,9 +858,107 @@ export function AccountsView({
         </div>
       )}
 
+      {selectedGroup ? (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={() => setSelectedProfileId(null)}
+        >
+          <div
+            className="modal-sheet renewal-detail-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="renewal-detail-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="renewal-detail-header">
+              <div className="renewal-detail-identity">
+                <span
+                  className={`account-card-icon ${getAccountToneClass(
+                    selectedGroup.primary.name,
+                    selectedGroup.primary.icon,
+                  )}`}
+                  aria-hidden="true"
+                >
+                  <AccountIcon name={selectedGroup.primary.icon} width={22} height={22} />
+                </span>
+                <div>
+                  <h2 id="renewal-detail-title" className="renewal-detail-name">
+                    {selectedGroup.primary.name}
+                  </h2>
+                  <span className="renewal-detail-subtitle">
+                    {selectedGroup.rows.length}{" "}
+                    {selectedGroup.rows.length === 1 ? "platform" : "platforms"} tracked
+                  </span>
+                </div>
+              </div>
+
+              <div className="account-card-header-actions">
+                <span
+                  className={`status-tag ${
+                    selectedGroup.primary.archived ? "status-warning" : "status-ok"
+                  }`}
+                >
+                  {selectedGroup.primary.archived ? "Archived" : "Active"}
+                </span>
+                <button
+                  type="button"
+                  className="account-card-edit-btn"
+                  onClick={() => {
+                    const target = selectedGroup.primary;
+                    setSelectedProfileId(null);
+                    openEditProfile(target);
+                  }}
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  className="renewal-detail-close"
+                  aria-label="Close renewals"
+                  onClick={() => setSelectedProfileId(null)}
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+
+            <div className="account-renewal-panel renewal-detail-panel">
+              <div className="account-renewal-panel-title">Platform Renewals</div>
+              <ul className="account-renewal-list">
+                {selectedGroup.rows.map((row) => {
+                  const info = getPlatformRenewalInfo(
+                    row,
+                    entriesByProfile.get(row.id) ?? [],
+                  );
+                  return (
+                    <li key={row.id} className="account-renewal-item">
+                      <div className="account-renewal-row-top">
+                        <span className="account-renewal-platform">
+                          <PlatformIcon platform={info.platform} width={14} height={14} />
+                          <span>{info.platform}</span>
+                        </span>
+                        <time className="account-renewal-time">{info.dateTimeLabel}</time>
+                      </div>
+                      <div className="account-renewal-bar-track" aria-hidden="true">
+                        <div
+                          className="account-renewal-bar-fill"
+                          style={{ width: `${info.progressPct}%` }}
+                        />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {profileModalOpen ? (
         <div className="modal-backdrop" role="presentation" onClick={() => setProfileModalOpen(false)}>
           <div
+            ref={modalSheetRef}
             className="modal-sheet"
             role="dialog"
             aria-modal="true"
@@ -771,16 +969,20 @@ export function AccountsView({
               {profileDraft.id ? "Edit Profile" : "New Profile"}
             </h2>
             {formError ? <p className="form-error">{formError}</p> : null}
-            <form className="modal-form" onSubmit={handleProfileSubmit}>
+            <form className="modal-form" noValidate onSubmit={handleProfileSubmit}>
               <label>
                 <span>Account Name</span>
                 <input
-                  required
                   autoFocus
+                  className={nameError ? "input-invalid" : undefined}
                   value={profileDraft.name}
-                  onChange={(e) => setProfileDraft({ ...profileDraft, name: e.target.value })}
-                  placeholder="e.g. Noman Personal"
+                  onChange={(e) => {
+                    if (nameError) setNameError(null);
+                    setProfileDraft({ ...profileDraft, name: e.target.value });
+                  }}
+                  placeholder="e.g. Account #1"
                 />
+                {nameError ? <span className="date-format-error">{nameError}</span> : null}
               </label>
 
               <div className="platform-field-group">
@@ -789,9 +991,10 @@ export function AccountsView({
                   <div className="platform-header-actions">
                     <button
                       type="button"
-                      className="text-link-btn"
+                      className="add-platform-pill-btn is-secondary-pill"
                       onClick={() => {
                         setPlatformMenuOpen(false);
+                        setCalendarOpen(false);
                         setAddingCustomPlatform((prev) => !prev);
                       }}
                     >
@@ -810,6 +1013,7 @@ export function AccountsView({
                 {addingCustomPlatform ? (
                   <div className="platform-custom-row">
                     <input
+                      autoFocus
                       value={newPlatformName}
                       onChange={(e) => setNewPlatformName(e.target.value)}
                       placeholder="Enter custom platform name"
@@ -829,7 +1033,10 @@ export function AccountsView({
                       className={`themed-select-trigger${platformMenuOpen ? " is-open" : ""}`}
                       aria-haspopup="listbox"
                       aria-expanded={platformMenuOpen}
-                      onClick={() => setPlatformMenuOpen((prev) => !prev)}
+                      onClick={() => {
+                        setCalendarOpen(false);
+                        setPlatformMenuOpen((prev) => !prev);
+                      }}
                     >
                       <span>
                         <span className="platform-inline-label">
@@ -874,21 +1081,244 @@ export function AccountsView({
                 )}
               </div>
 
-              <label>
-                <span>Date &amp; Day Added</span>
+              <div className="platform-field-group">
+                <div className="platform-field-header">
+                  <span>Date &amp; Day Added</span>
+                </div>
                 <div className="date-day-row">
-                  <input
-                    type="date"
-                    value={profileDraft.addedDate}
-                    onChange={(e) =>
-                      setProfileDraft({ ...profileDraft, addedDate: e.target.value })
-                    }
-                  />
+                  <div className={`themed-date-input-wrap${dateFormatError ? " is-invalid" : ""}`}>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={dateText}
+                      onChange={(e) => handleManualDateChange(e.target.value)}
+                      placeholder="DD.MM.YYYY"
+                      aria-label="Date added in DD.MM.YYYY format"
+                    />
+                    <button
+                      type="button"
+                      className={`themed-date-calendar-btn${calendarOpen ? " is-open" : ""}`}
+                      aria-label="Toggle calendar"
+                      aria-haspopup="dialog"
+                      aria-expanded={calendarOpen}
+                      onClick={() => {
+                        setPlatformMenuOpen(false);
+                        setMonthMenuOpen(false);
+                        setYearMenuOpen(false);
+                        setCalendarOpen((prev) => !prev);
+                      }}
+                    >
+                      <CalendarIcon className="themed-date-icon" width={16} height={16} />
+                    </button>
+                  </div>
                   <span className="day-badge">
                     {formatDayName(profileDraft.addedDate) || "Today"}
                   </span>
                 </div>
-              </label>
+                {dateFormatError ? (
+                  <span className="date-format-error">{dateFormatError}</span>
+                ) : (
+                  <span className="date-format-hint">
+                    Type date manually (DD.MM.YYYY) or pick from the calendar
+                  </span>
+                )}
+
+                {calendarOpen ? (
+                  <div
+                    className="themed-calendar-popover"
+                    role="dialog"
+                    aria-label="Choose date"
+                  >
+                    <div className="themed-calendar-header">
+                      <button
+                        type="button"
+                        className="themed-calendar-nav"
+                        aria-label="Previous month"
+                        onClick={() =>
+                          setCalendarMonth((prev) =>
+                            prev.month === 0
+                              ? { year: prev.year - 1, month: 11 }
+                              : { year: prev.year, month: prev.month - 1 },
+                          )
+                        }
+                      >
+                        ‹
+                      </button>
+
+                      <div className="themed-calendar-selectors">
+                        <div className="themed-calendar-dropdown-wrap">
+                          <button
+                            type="button"
+                            className={`themed-calendar-select-btn${monthMenuOpen ? " is-open" : ""}`}
+                            aria-haspopup="listbox"
+                            aria-expanded={monthMenuOpen}
+                            onClick={() => {
+                              setYearMenuOpen(false);
+                              setMonthMenuOpen((prev) => !prev);
+                            }}
+                          >
+                            <span>
+                              {new Date(2026, calendarMonth.month, 1).toLocaleDateString(
+                                undefined,
+                                { month: "short" },
+                              )}
+                            </span>
+                            <span className="themed-select-caret" aria-hidden="true">
+                              ▾
+                            </span>
+                          </button>
+                          {monthMenuOpen ? (
+                            <ul
+                              className="themed-calendar-dropdown-menu"
+                              role="listbox"
+                              aria-label="Select month"
+                            >
+                              {Array.from({ length: 12 }, (_, m) => {
+                                const isSelected = calendarMonth.month === m;
+                                return (
+                                  <li key={m} role="option" aria-selected={isSelected}>
+                                    <button
+                                      type="button"
+                                      className={`themed-calendar-dropdown-item${
+                                        isSelected ? " is-selected" : ""
+                                      }`}
+                                      onClick={() => {
+                                        setCalendarMonth((prev) => ({ ...prev, month: m }));
+                                        setMonthMenuOpen(false);
+                                      }}
+                                    >
+                                      {new Date(2026, m, 1).toLocaleDateString(undefined, {
+                                        month: "long",
+                                      })}
+                                    </button>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          ) : null}
+                        </div>
+
+                        <div className="themed-calendar-dropdown-wrap">
+                          <button
+                            type="button"
+                            className={`themed-calendar-select-btn${yearMenuOpen ? " is-open" : ""}`}
+                            aria-haspopup="listbox"
+                            aria-expanded={yearMenuOpen}
+                            onClick={() => {
+                              setMonthMenuOpen(false);
+                              setYearMenuOpen((prev) => !prev);
+                            }}
+                          >
+                            <span>{calendarMonth.year}</span>
+                            <span className="themed-select-caret" aria-hidden="true">
+                              ▾
+                            </span>
+                          </button>
+                          {yearMenuOpen ? (
+                            <ul
+                              className="themed-calendar-dropdown-menu is-year-menu"
+                              role="listbox"
+                              aria-label="Select year"
+                            >
+                              {Array.from({ length: 11 }, (_, idx) => {
+                                const yr = new Date().getFullYear() - 5 + idx;
+                                const isSelected = calendarMonth.year === yr;
+                                return (
+                                  <li key={yr} role="option" aria-selected={isSelected}>
+                                    <button
+                                      type="button"
+                                      className={`themed-calendar-dropdown-item${
+                                        isSelected ? " is-selected" : ""
+                                      }`}
+                                      onClick={() => {
+                                        setCalendarMonth((prev) => ({ ...prev, year: yr }));
+                                        setYearMenuOpen(false);
+                                      }}
+                                    >
+                                      {yr}
+                                    </button>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        className="themed-calendar-nav"
+                        aria-label="Next month"
+                        onClick={() =>
+                          setCalendarMonth((prev) =>
+                            prev.month === 11
+                              ? { year: prev.year + 1, month: 0 }
+                              : { year: prev.year, month: prev.month + 1 },
+                          )
+                        }
+                      >
+                        ›
+                      </button>
+                    </div>
+
+                    <div className="themed-calendar-weekdays" aria-hidden="true">
+                      <span>Su</span>
+                      <span>Mo</span>
+                      <span>Tu</span>
+                      <span>We</span>
+                      <span>Th</span>
+                      <span>Fr</span>
+                      <span>Sa</span>
+                    </div>
+
+                    <div className="themed-calendar-grid">
+                      {buildCalendarCells(calendarMonth.year, calendarMonth.month).map((cell) => {
+                        const isSelected = profileDraft.addedDate === cell.dateStr;
+                        const isToday = todayDateInput() === cell.dateStr;
+                        return (
+                          <button
+                            key={cell.dateStr}
+                            type="button"
+                            className={`themed-calendar-day${isSelected ? " is-selected" : ""}${
+                              isToday ? " is-today" : ""
+                            }${cell.outside ? " is-outside" : ""}`}
+                            onClick={() => {
+                              setProfileDraft({ ...profileDraft, addedDate: cell.dateStr });
+                              setDateText(formatIsoToDmy(cell.dateStr));
+                              setDateFormatError(null);
+                              setMonthMenuOpen(false);
+                              setYearMenuOpen(false);
+                              setCalendarOpen(false);
+                            }}
+                          >
+                            {cell.day}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="themed-calendar-footer">
+                      <button
+                        type="button"
+                        className="add-platform-pill-btn is-secondary-pill"
+                        onClick={() => {
+                          const today = todayDateInput();
+                          const now = new Date();
+                          setCalendarMonth({ year: now.getFullYear(), month: now.getMonth() });
+                          setProfileDraft({ ...profileDraft, addedDate: today });
+                          setDateText(formatIsoToDmy(today));
+                          setDateFormatError(null);
+                          setMonthMenuOpen(false);
+                          setYearMenuOpen(false);
+                          setCalendarOpen(false);
+                        }}
+                      >
+                        Today
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
 
               {profileDraft.queuedPlatforms.length > 0 ? (
                 <div className="queued-platforms-box">
