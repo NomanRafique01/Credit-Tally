@@ -48,7 +48,7 @@ function App() {
       <main className="workspace">
         <header className="workspace-header">
           <div>
-            <p className="eyebrow">TALLY workspace</p>
+            <p className="workspace-context">TALLY workspace</p>
             <h1>Track. Organize. Never miss a renewal.</h1>
             <p className="header-copy">A quiet local home for profiles, credits, and expected reset times.</p>
           </div>
@@ -59,7 +59,7 @@ function App() {
         </header>
 
         <section className="foundation-panel" aria-labelledby="foundation-title">
-          <div className="panel-kicker">Foundation ready</div>
+          <div className="panel-status-label">Foundation ready</div>
           <h2 id="foundation-title">Your renewal workspace starts here.</h2>
           <p>
             The Tauri shell is connected to a Rust command boundary. Profiles, entries, reminders, and local

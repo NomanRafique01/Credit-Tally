@@ -69,10 +69,10 @@ button:focus-visible {
 
 .brand-name,
 .brand-subtitle,
-.eyebrow,
+.workspace-context,
 .header-copy,
 .header-status,
-.panel-kicker,
+.panel-status-label,
 .secondary-note,
 .metric-strip span {
   margin: 0;
@@ -159,13 +159,11 @@ button:focus-visible {
   gap: 32px;
 }
 
-.eyebrow,
-.panel-kicker {
+.workspace-context,
+.panel-status-label {
   color: var(--color-primary-text);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
 }
 
 h1,
