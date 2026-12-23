@@ -47,48 +47,10 @@ button:focus-visible {
   height: 100svh;
   flex-direction: column;
   gap: clamp(10px, 1.8vh, 22px);
-  padding: clamp(14px, 2.2vh, 24px) var(--space-xs) clamp(12px, 1.8vh, 18px);
+  padding: max(10px, env(safe-area-inset-top)) var(--space-xs) clamp(12px, 1.8vh, 18px);
   overflow: hidden;
   color: var(--color-rail-text);
   background: linear-gradient(180deg, var(--color-rail) 0%, var(--color-rail-deep) 100%);
-}
-
-.brand-lockup {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 6px;
-}
-
-.brand-mark-img {
-  width: 48px;
-  height: 48px;
-  flex-shrink: 0;
-  background: transparent;
-  object-fit: contain;
-}
-
-.brand-name,
-.brand-subtitle,
-.workspace-context,
-.header-copy,
-.header-status,
-.panel-status-label,
-.secondary-note,
-.metric-strip span {
-  margin: 0;
-}
-
-.brand-name {
-  font-size: 18px;
-  font-weight: 750;
-  letter-spacing: 0.03em;
-}
-
-.brand-subtitle {
-  margin-top: 2px;
-  color: var(--color-rail-text-muted);
-  font-size: 12px;
 }
 
 .navigation-list {
@@ -996,19 +958,14 @@ h2 {
 
 @media (max-width: 920px) {
   .app-shell {
-    grid-template-columns: 72px minmax(0, 1fr);
+    grid-template-columns: clamp(60px, 8vw, 72px) minmax(0, 1fr);
   }
 
   .app-rail {
     align-items: center;
-    padding-inline: 12px;
+    padding-inline: 10px;
   }
 
-  .brand-lockup {
-    justify-content: center;
-  }
-
-  .brand-lockup > .brand-name,
   .navigation-label,
   .nav-badge,
   .rail-footer {
@@ -1035,10 +992,6 @@ h2 {
     align-items: center;
     gap: 12px;
     padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-left)) 8px;
-  }
-
-  .brand-lockup > .brand-name {
-    display: none;
   }
 
   .main-column {
