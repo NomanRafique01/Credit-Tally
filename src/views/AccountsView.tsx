@@ -55,19 +55,6 @@ const EMPTY_PROFILE_DRAFT: ProfileDraft = {
   notes: "",
 };
 
-const HEALTH_LABEL = {
-  ok: "Healthy",
-  warning: "Attention",
-  overdue: "Action Due",
-} as const;
-
-function toDateInputValue(iso: string | null): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toISOString().slice(0, 10);
-}
-
 export function AccountsView({
   profiles,
   entries,
@@ -77,8 +64,6 @@ export function AccountsView({
   onToggleArchiveProfile,
   onSaveEntry,
   onLogUsage,
-  onResetEntry,
-  onDeleteEntry,
 }: AccountsViewProps) {
   const [selectedProfileId, setSelectedProfileId] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -112,14 +97,6 @@ export function AccountsView({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const profileById = useMemo(() => {
-    const map = new Map<number, Profile>();
-    for (const p of profiles) {
-      map.set(p.id, p);
-    }
-    return map;
-  }, [profiles]);
-
   const entriesByProfile = useMemo(() => {
     const map = new Map<number, CreditEntry[]>();
     for (const e of entries) {
@@ -147,23 +124,6 @@ export function AccountsView({
       );
     });
   }, [profiles, entriesByProfile, filter, searchQuery]);
-
-  const filteredEntries = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    return entries.filter((e) => {
-      if (selectedProfileId !== null && e.profile_id !== selectedProfileId) return false;
-      const owner = profileById.get(e.profile_id);
-      if (filter === "active" && owner?.archived) return false;
-      if (filter === "inactive" && !owner?.archived) return false;
-      if (filter === "renewed" && e.last_reset_at === null) return false;
-      if (!query) return true;
-      return (
-        e.label.toLowerCase().includes(query) ||
-        (owner?.name.toLowerCase().includes(query) ?? false) ||
-        (owner?.provider.toLowerCase().includes(query) ?? false)
-      );
-    });
-  }, [entries, selectedProfileId, profileById, filter, searchQuery]);
 
   function openNewProfile() {
     setFormError(null);
@@ -200,22 +160,6 @@ export function AccountsView({
       renewal_cadence: "monthly",
       custom_interval_days: "30",
       next_reset_at: "",
-    });
-    setEntryModalOpen(true);
-  }
-
-  function openEditEntry(entry: CreditEntry) {
-    setFormError(null);
-    setEntryDraft({
-      id: entry.id,
-      profile_id: entry.profile_id,
-      label: entry.label,
-      total_limit: String(entry.total_limit),
-      used_amount: String(entry.used_amount),
-      unit: entry.unit,
-      renewal_cadence: entry.renewal_cadence,
-      custom_interval_days: String(entry.custom_interval_days ?? 30),
-      next_reset_at: toDateInputValue(entry.next_reset_at),
     });
     setEntryModalOpen(true);
   }
@@ -311,9 +255,6 @@ export function AccountsView({
           <button type="button" className="btn-secondary" onClick={openNewProfile}>
             + New Profile
           </button>
-          <button type="button" className="btn-primary" onClick={() => openNewEntry()}>
-            + Add Credit
-          </button>
         </div>
       </header>
 
@@ -368,15 +309,6 @@ export function AccountsView({
           <section className="profiles-panel" aria-label="Profiles">
             <div className="panel-heading">
               <h2>Profiles ({filteredProfiles.length})</h2>
-              {selectedProfileId !== null ? (
-                <button
-                  type="button"
-                  className="text-link-btn"
-                  onClick={() => setSelectedProfileId(null)}
-                >
-                  Show all
-                </button>
-              ) : null}
             </div>
 
             <ul className="profile-list">
@@ -426,109 +358,6 @@ export function AccountsView({
                 );
               })}
             </ul>
-          </section>
-
-          <section className="entries-panel" aria-label="Credit entries">
-            <div className="panel-heading">
-              <h2>Credit Balances ({filteredEntries.length})</h2>
-            </div>
-
-            {filteredEntries.length === 0 ? (
-              <div className="empty-state-card">
-                <p>No credit entries match the current filter.</p>
-                <button type="button" className="btn-secondary" onClick={() => openNewEntry()}>
-                  Add credit entry
-                </button>
-              </div>
-            ) : (
-              <div className="ledger-table-wrap">
-                <table className="ledger-table">
-                  <thead>
-                    <tr>
-                      <th>Account / Credit</th>
-                      <th>Remaining</th>
-                      <th>Next Reset</th>
-                      <th>Status</th>
-                      <th className="align-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredEntries.map((entry) => {
-                      const owner = profileById.get(entry.profile_id);
-                      const balance = computeRemainingCredit(entry.total_limit, entry.used_amount);
-                      const health = classifyCreditHealth(entry);
-                      return (
-                        <tr key={entry.id}>
-                          <td>
-                            <div className="entry-primary">{entry.label}</div>
-                            <div className="entry-secondary">
-                              {owner ? owner.name : `Profile #${entry.profile_id}`} ·{" "}
-                              {entry.renewal_cadence.replace("_", " ")}
-                            </div>
-                          </td>
-                          <td className="tabular-cell">
-                            <strong>
-                              {balance.remaining} / {entry.total_limit}
-                            </strong>{" "}
-                            <span className="entry-unit">{entry.unit}</span>
-                            <div className="usage-bar" aria-hidden="true">
-                              <span
-                                className={`usage-bar-fill health-${health}`}
-                                style={{ width: `${balance.usedPercent}%` }}
-                              />
-                            </div>
-                          </td>
-                          <td className="tabular-cell">
-                            {formatRenewalCountdown(entry.next_reset_at)}
-                          </td>
-                          <td>
-                            <span className={`status-tag status-${health}`}>
-                              {HEALTH_LABEL[health]}
-                            </span>
-                          </td>
-                          <td className="align-right">
-                            <div className="row-actions">
-                              <button
-                                type="button"
-                                className="inline-action-btn"
-                                onClick={() => {
-                                  setFormError(null);
-                                  setUsageDelta("1");
-                                  setUsageTarget(entry);
-                                }}
-                              >
-                                Log
-                              </button>
-                              <button
-                                type="button"
-                                className="inline-action-btn"
-                                onClick={() => void onResetEntry(entry.id)}
-                              >
-                                Reset
-                              </button>
-                              <button
-                                type="button"
-                                className="inline-action-btn"
-                                onClick={() => openEditEntry(entry)}
-                              >
-                                Edit
-                              </button>
-                              <button
-                                type="button"
-                                className="inline-action-btn is-danger"
-                                onClick={() => void onDeleteEntry(entry.id)}
-                              >
-                                Delete
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
           </section>
         </div>
       )}
