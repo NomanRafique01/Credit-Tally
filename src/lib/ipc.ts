@@ -10,6 +10,7 @@ export interface Profile {
   provider: string;
   category: string;
   notes: string;
+  icon: string;
   archived: boolean;
   created_at: string;
   updated_at: string;
@@ -21,6 +22,7 @@ export interface ProfileInput {
   provider: string;
   category: string;
   notes: string;
+  icon?: string | null;
 }
 
 export interface CreditEntry {
