@@ -36,7 +36,7 @@ button:focus-visible {
 
 .app-shell {
   display: grid;
-  grid-template-columns: 224px minmax(0, 1fr);
+  grid-template-columns: clamp(196px, 18vw, 248px) minmax(0, 1fr);
   min-height: 100svh;
 }
 
@@ -44,8 +44,8 @@ button:focus-visible {
   display: flex;
   min-height: 100svh;
   flex-direction: column;
-  gap: 42px;
-  padding: 28px 18px 24px;
+  gap: var(--space-lg);
+  padding: var(--space-md) var(--space-sm) var(--space-sm);
   color: var(--color-rail-text);
   background: var(--color-rail);
 }
@@ -145,9 +145,11 @@ button:focus-visible {
 }
 
 .workspace {
+  container-type: inline-size;
+  container-name: workspace;
   width: min(100%, 1440px);
   margin: 0 auto;
-  padding: clamp(28px, 5vw, 72px) clamp(24px, 5vw, 72px);
+  padding: var(--space-lg) var(--space-lg);
 }
 
 .workspace-header {
