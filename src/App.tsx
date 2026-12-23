@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { BrandLogoIcon, NavigationIcon } from "./components/Icons";
+import { KpiStrip, type KpiMetrics } from "./components/KpiStrip";
+import { ReminderCallout } from "./components/ReminderCallout";
 import { TopBar } from "./components/TopBar";
+import { WelcomeBanner } from "./components/WelcomeBanner";
 import {
   TALLY_APP_NAME,
   TALLY_FOOTER_NAVIGATION,
@@ -20,6 +23,12 @@ function App() {
   const [activeNav, setActiveNav] = useState<TallyNavItem>("Dashboard");
   const [searchQuery, setSearchQuery] = useState("");
   const reminderCount = 0;
+  const kpiMetrics: KpiMetrics = {
+    totalAccounts: 0,
+    activeAccounts: 0,
+    inactiveAccounts: 0,
+    renewedCredits: 0,
+  };
 
   useEffect(() => {
     void invoke<AppInfo>("app_info").then(setAppInfo);
@@ -99,53 +108,40 @@ function App() {
         />
 
         <main className="workspace">
-          <header className="workspace-header">
-            <div>
-              <p className="workspace-context">{activeNav}</p>
-              <h1>Track. Organize. Never miss a renewal.</h1>
-              <p className="header-copy">
-                A quiet local home for profiles, credits, and expected reset times.
-              </p>
-            </div>
-            <div className="header-status" aria-live="polite">
-              <span className="status-dot" aria-hidden="true" />
-              {appInfo ? `${appInfo.name} ${appInfo.version}` : "Starting local app"}
-            </div>
-          </header>
+          <WelcomeBanner />
+
+          <KpiStrip
+            metrics={kpiMetrics}
+            onSelectFilter={() => {
+              setActiveNav("Accounts");
+            }}
+          />
+
+          <ReminderCallout
+            upcoming={null}
+            onViewDetails={() => {
+              setActiveNav("Accounts");
+            }}
+          />
 
           <section className="foundation-panel" aria-labelledby="foundation-title">
-            <div className="panel-status-label">Foundation ready</div>
-            <h2 id="foundation-title">Your renewal workspace starts here.</h2>
+            <div className="panel-status-label">
+              {appInfo ? `${appInfo.name} ${appInfo.version}` : "Local workspace ready"}
+            </div>
+            <h2 id="foundation-title">{activeNav}</h2>
             <p>
-              The Tauri shell is connected to local SQLite storage. Profiles, credit entries, reminders, and
-              calendar views will populate this workspace next.
+              Local SQLite storage is initialized. Account overview and renewal timeline cards will complete
+              the dashboard next.
             </p>
             <div className="panel-actions">
-              <button className="primary-action" type="button" onClick={() => setActiveNav("Profiles")}>
-                Add your first profile
+              <button className="primary-action" type="button" onClick={() => setActiveNav("Accounts")}>
+                Add your first account
               </button>
               <span className="secondary-note">
-                {searchQuery.trim() ? `Filtering by "${searchQuery.trim()}"` : "No data has been added yet."}
+                {searchQuery.trim()
+                  ? `Filtering by "${searchQuery.trim()}"`
+                  : "No accounts have been added yet."}
               </span>
-            </div>
-          </section>
-
-          <section className="metric-strip" aria-label="Workspace summary">
-            <div>
-              <strong>0</strong>
-              <span>Profiles</span>
-            </div>
-            <div>
-              <strong>0</strong>
-              <span>Tracked entries</span>
-            </div>
-            <div>
-              <strong>0</strong>
-              <span>Upcoming</span>
-            </div>
-            <div>
-              <strong>0</strong>
-              <span>Overdue</span>
             </div>
           </section>
         </main>

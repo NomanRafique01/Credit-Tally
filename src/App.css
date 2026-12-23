@@ -310,9 +310,217 @@ button:focus-visible {
 .workspace {
   container-type: inline-size;
   container-name: workspace;
+  display: grid;
+  gap: var(--space-sm);
+  align-content: start;
   width: min(100%, 1440px);
   margin: 0 auto;
-  padding: var(--space-lg) var(--space-lg);
+  padding: var(--space-md) var(--space-lg);
+}
+
+.welcome-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  border-radius: 14px;
+  padding: var(--space-md) var(--space-lg);
+  color: var(--color-white);
+  background: linear-gradient(115deg, var(--color-cobalt-start) 0%, var(--color-cobalt-end) 100%);
+}
+
+.welcome-banner-copy h1 {
+  margin: 0;
+  color: var(--color-white);
+  font-size: var(--font-size-2xl);
+  line-height: 1.15;
+}
+
+.welcome-banner-copy p {
+  margin: 6px 0 0;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: var(--font-size-base);
+}
+
+.welcome-banner-art {
+  flex-shrink: 0;
+}
+
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+
+.kpi-card {
+  display: flex;
+  min-width: 0;
+  min-height: 84px;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+  cursor: pointer;
+  text-align: left;
+}
+
+.kpi-card:hover {
+  border-color: var(--color-border-strong);
+}
+
+.kpi-blue {
+  background: var(--color-kpi-blue-bg);
+  border-color: var(--color-kpi-blue-border);
+}
+
+.kpi-green {
+  background: var(--color-kpi-green-bg);
+  border-color: var(--color-kpi-green-border);
+}
+
+.kpi-violet {
+  background: var(--color-kpi-violet-bg);
+  border-color: var(--color-kpi-violet-border);
+}
+
+.kpi-amber {
+  background: var(--color-kpi-amber-bg);
+  border-color: var(--color-kpi-amber-border);
+}
+
+.kpi-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-surface);
+}
+
+.kpi-blue .kpi-icon {
+  color: var(--color-kpi-blue-icon);
+}
+
+.kpi-green .kpi-icon {
+  color: var(--color-kpi-green-icon);
+}
+
+.kpi-violet .kpi-icon {
+  color: var(--color-kpi-violet-icon);
+}
+
+.kpi-amber .kpi-icon {
+  color: var(--color-kpi-amber-icon);
+}
+
+.kpi-body {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+
+.kpi-body strong {
+  font-size: var(--font-size-xl);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.kpi-body span {
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kpi-chevron {
+  flex-shrink: 0;
+  color: var(--color-text-secondary);
+}
+
+.reminder-callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  border: 1px solid var(--color-kpi-blue-border);
+  border-radius: 12px;
+  padding: 14px 18px;
+  background: var(--color-kpi-blue-bg);
+}
+
+.reminder-callout-left {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 14px;
+}
+
+.reminder-callout-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--color-kpi-blue-icon);
+  background: var(--color-surface);
+}
+
+.reminder-callout-title {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.reminder-callout-copy {
+  margin: 2px 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.callout-action-btn {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 999px;
+  padding: 0 18px;
+  color: var(--color-white);
+  background: var(--color-cobalt-end);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.callout-action-btn:hover {
+  background: var(--color-cobalt-start);
+}
+
+@container workspace (max-width: 860px) {
+  .kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container workspace (max-width: 520px) {
+  .welcome-banner-art {
+    display: none;
+  }
+
+  .kpi-strip {
+    grid-template-columns: 1fr;
+  }
 }
 
 .workspace-header {
