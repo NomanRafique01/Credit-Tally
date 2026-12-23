@@ -2,8 +2,8 @@ use chrono::{DateTime, Duration, Utc};
 use rusqlite::{OptionalExtension, params};
 
 use super::models::{
-    CreditEntry, CreditEntryInput, CreditStatus, DashboardSummary, DueReminder, Profile,
-    ProfileInput, ReminderRule, ReminderRuleInput, RenewalCadence,
+    AppSettings, CreditEntry, CreditEntryInput, CreditStatus, DashboardSummary, DueReminder,
+    NotificationLogItem, Profile, ProfileInput, ReminderRule, ReminderRuleInput, RenewalCadence,
 };
 use super::renewal::{classify_entry_status, compute_next_reset_at};
 use super::{Database, DbError};
@@ -476,6 +476,202 @@ impl Database {
                  ON CONFLICT(key) DO UPDATE SET value = excluded.value",
                 params![key, value],
             )?;
+            Ok(())
+        })
+    }
+
+    pub fn get_settings(&self) -> Result<AppSettings, DbError> {
+        let defaults = AppSettings::default();
+        let upcoming_window_hours = self
+            .get_setting("upcoming_window_hours")?
+            .and_then(|v| v.parse::<i64>().ok())
+            .filter(|&v| v >= 1)
+            .unwrap_or(defaults.upcoming_window_hours);
+        let default_lead_minutes = self
+            .get_setting("default_lead_minutes")?
+            .and_then(|v| v.parse::<i64>().ok())
+            .filter(|&v| v >= 0)
+            .unwrap_or(defaults.default_lead_minutes);
+        let notifications_enabled = self
+            .get_setting("notifications_enabled")?
+            .map(|v| v != "false" && v != "0")
+            .unwrap_or(defaults.notifications_enabled);
+        let currency_unit = self
+            .get_setting("currency_unit")?
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+            .unwrap_or(defaults.currency_unit);
+        let theme = self
+            .get_setting("theme")?
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+            .unwrap_or(defaults.theme);
+
+        Ok(AppSettings {
+            upcoming_window_hours,
+            default_lead_minutes,
+            notifications_enabled,
+            currency_unit,
+            theme,
+        })
+    }
+
+    pub fn update_settings(&self, settings: AppSettings) -> Result<AppSettings, DbError> {
+        if settings.upcoming_window_hours < 1 {
+            return Err(DbError::Validation(
+                "upcoming_window_hours must be at least 1".into(),
+            ));
+        }
+        if settings.default_lead_minutes < 0 {
+            return Err(DbError::Validation(
+                "default_lead_minutes must be non-negative".into(),
+            ));
+        }
+        let currency_unit = settings.currency_unit.trim();
+        if currency_unit.is_empty() {
+            return Err(DbError::Validation("currency_unit cannot be empty".into()));
+        }
+        let theme = settings.theme.trim();
+        if theme.is_empty() {
+            return Err(DbError::Validation("theme cannot be empty".into()));
+        }
+
+        self.set_setting(
+            "upcoming_window_hours",
+            &settings.upcoming_window_hours.to_string(),
+        )?;
+        self.set_setting(
+            "default_lead_minutes",
+            &settings.default_lead_minutes.to_string(),
+        )?;
+        self.set_setting(
+            "notifications_enabled",
+            if settings.notifications_enabled {
+                "true"
+            } else {
+                "false"
+            },
+        )?;
+        self.set_setting("currency_unit", currency_unit)?;
+        self.set_setting("theme", theme)?;
+
+        self.get_settings()
+    }
+
+    pub fn next_due_reminder_at(&self) -> Result<Option<DateTime<Utc>>, DbError> {
+        self.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT e.next_reset_at, r.lead_minutes, r.last_notified_at
+                 FROM reminder_rules r
+                 INNER JOIN credit_entries e ON e.id = r.entry_id
+                 INNER JOIN profiles p ON p.id = e.profile_id
+                 WHERE r.enabled = 1 AND p.archived = 0 AND e.next_reset_at IS NOT NULL",
+            )?;
+
+            let mut earliest: Option<DateTime<Utc>> = None;
+            let rows = stmt.query_map([], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, i64>(1)?,
+                    row.get::<_, Option<String>>(2)?,
+                ))
+            })?;
+
+            for row in rows {
+                let (next_reset_str, lead_minutes, last_notified_str) = row?;
+                let Some(next_reset) = parse_rfc3339(Some(&next_reset_str)) else {
+                    continue;
+                };
+                let due_at = next_reset - Duration::minutes(lead_minutes);
+                let already_notified =
+                    parse_rfc3339(last_notified_str.as_deref()).is_some_and(|last| last >= due_at);
+                if !already_notified {
+                    earliest = Some(match earliest {
+                        Some(current) => current.min(due_at),
+                        None => due_at,
+                    });
+                }
+            }
+
+            Ok(earliest)
+        })
+    }
+
+    pub fn record_fired_reminders(
+        &self,
+        as_of: DateTime<Utc>,
+    ) -> Result<Vec<NotificationLogItem>, DbError> {
+        let due = self.due_reminders(as_of)?;
+        if due.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let fired_at = as_of.to_rfc3339();
+        self.with_conn(|conn| {
+            let mut items = Vec::with_capacity(due.len());
+            for item in &due {
+                let title = format!("{} renewal reminder", item.profile_name);
+                let body = format!(
+                    "{} resets at {}",
+                    item.entry_label, item.next_reset_at
+                );
+                conn.execute(
+                    "UPDATE reminder_rules SET last_notified_at = ?1 WHERE id = ?2",
+                    params![fired_at, item.rule_id],
+                )?;
+                conn.execute(
+                    "INSERT INTO notification_log (rule_id, entry_id, title, body, fired_at, acknowledged)
+                     VALUES (?1, ?2, ?3, ?4, ?5, 0)",
+                    params![item.rule_id, item.entry_id, title, body, fired_at],
+                )?;
+                let id = conn.last_insert_rowid();
+                items.push(NotificationLogItem {
+                    id,
+                    rule_id: item.rule_id,
+                    entry_id: item.entry_id,
+                    title,
+                    body,
+                    fired_at: fired_at.clone(),
+                    acknowledged: false,
+                });
+            }
+            Ok(items)
+        })
+    }
+
+    pub fn list_notifications(&self, limit: i64) -> Result<Vec<NotificationLogItem>, DbError> {
+        let safe_limit = limit.clamp(1, 200);
+        self.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT id, rule_id, entry_id, title, body, fired_at, acknowledged
+                 FROM notification_log
+                 ORDER BY fired_at DESC, id DESC
+                 LIMIT ?1",
+            )?;
+            let rows = stmt.query_map([safe_limit], |row| {
+                Ok(NotificationLogItem {
+                    id: row.get(0)?,
+                    rule_id: row.get(1)?,
+                    entry_id: row.get(2)?,
+                    title: row.get(3)?,
+                    body: row.get(4)?,
+                    fired_at: row.get(5)?,
+                    acknowledged: row.get::<_, i64>(6)? != 0,
+                })
+            })?;
+            rows.collect::<Result<Vec<_>, _>>().map_err(DbError::from)
+        })
+    }
+
+    pub fn acknowledge_notification(&self, notification_id: i64) -> Result<(), DbError> {
+        self.with_conn(|conn| {
+            let affected = conn.execute(
+                "UPDATE notification_log SET acknowledged = 1 WHERE id = ?1",
+                [notification_id],
+            )?;
+            if affected == 0 {
+                return Err(DbError::NotFound(format!("notification {notification_id}")));
+            }
             Ok(())
         })
     }
