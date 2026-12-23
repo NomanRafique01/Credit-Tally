@@ -1,7 +1,7 @@
 # Master Plan: TALLY — Full-Stack UI & Backend Architecture
 
 **Date:** 2026-12-23
-**Status:** IN PROGRESS (Phase 2 of 6)
+**Status:** IN PROGRESS (Phase 3 of 6)
 **Total Phases:** 6
 
 ## Goal & Architecture
@@ -27,7 +27,7 @@ Build **TALLY**, a local-first, cross-platform desktop application (Windows, mac
 ## Phase Breakdown
 
 - [x] **Phase 1: Dynamic UI Retrofit & Cross-Platform Shell Hardening** — Skills: `dynamic-ui-retrofit`, `frontend/desktop-ui-architect`, `anti-ai-sop/ui-tells-eliminator`
-- [ ] **Phase 2: Backend Domain Model & SQLite Persistence Engine** — Skills: `backend/backend-planner`, `backend/domain-modeler`, `backend/tdd-implementer`
+- [x] **Phase 2: Backend Domain Model & SQLite Persistence Engine** — Skills: `backend/backend-planner`, `backend/domain-modeler`, `backend/tdd-implementer`
 - [ ] **Phase 3: Tauri IPC Command Boundary & Lightweight State Layer** — Skills: `backend/codebase-designer`, `backend/karpathy-coder`, `backend/responsive-contract-enforcer`
 - [ ] **Phase 4: Core UI Views — Dashboard, Profiles & Credit Entries** — Skills: `frontend/frontend-planner`, `frontend/dynamic-ui-engine`, `frontend/svg-icon-craftsman`
 - [ ] **Phase 5: Low-CPU Renewal Scheduler, Calendar & Native Notifications** — Skills: `backend/karpathy-coder`, `frontend/desktop-ui-architect`, `debugging/test-verifier`

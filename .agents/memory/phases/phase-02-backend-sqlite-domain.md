@@ -1,7 +1,7 @@
 # Phase 2: Backend Domain Model & SQLite Persistence Engine
 
 **Master Plan:** `.agents/memory/plans/main-plan.md`
-**Status:** PENDING
+**Status:** FINISHED
 
 ## Selected Skills for This Phase
 - `backend/backend-planner`: Structures domain schema, migrations, and tracer-bullet tickets before writing Rust persistence code.
@@ -28,5 +28,5 @@
    - Test migrations, cascade deletes, renewal date calculation (month-end clamping, leap years, custom intervals), and overdue detection using an in-memory SQLite DB (`Connection::open_in_memory()`).
 
 ## Success & Verification Criteria
-- [ ] `cargo test --manifest-path src-tauri/Cargo.toml` passes all schema, CRUD, and renewal-math tests.
-- [ ] Zero network calls or external runtime dependencies required.
+- [x] `cargo test --manifest-path src-tauri/Cargo.toml` passes all schema, CRUD, and renewal-math tests.
+- [x] Zero network calls or external runtime dependencies required.
