@@ -38,8 +38,8 @@ pub fn compute_clamped_logical_size(
     let logical_w = (monitor_physical_width as f64) / safe_scale;
     let logical_h = (monitor_physical_height as f64) / safe_scale;
 
-    let max_w = (logical_w * 0.92).max(360.0);
-    let max_h = (logical_h * 0.92).max(540.0);
+    let max_w = (logical_w * 0.88).max(360.0);
+    let max_h = (logical_h * 0.88).max(540.0);
 
     (
         desired_width.min(max_w).max(360.0),
@@ -70,10 +70,11 @@ pub fn run() {
                     let size = monitor.size();
                     let scale = monitor.scale_factor();
                     let (w, h) =
-                        compute_clamped_logical_size(size.width, size.height, scale, 1120.0, 760.0);
+                        compute_clamped_logical_size(size.width, size.height, scale, 1180.0, 760.0);
                     let _ = window.set_size(Size::Logical(LogicalSize::new(w, h)));
                     let _ = window.center();
                 }
+                let _ = window.show();
             }
             Ok(())
         })

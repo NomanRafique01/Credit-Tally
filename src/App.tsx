@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import appIconUrl from "./assets/app-icon.png";
 import { NavigationIcon } from "./components/Icons";
+import { RenewalBannerStack, type RenewalBannerItem } from "./components/RenewalBanner";
 import {
   TALLY_APP_NAME,
   TALLY_FOOTER_NAVIGATION,
@@ -19,6 +20,8 @@ function App() {
   const [activeNav, setActiveNav] = useState<TallyNavItem>("Dashboard");
   const [profilesFilter, setProfilesFilter] = useState<AccountFilter>("all");
   const [profilesSearch, setProfilesSearch] = useState("");
+  const [renewalBanners, setRenewalBanners] = useState<RenewalBannerItem[]>([]);
+  const seenNotificationIds = useRef<Set<number> | null>(null);
   const {
     profiles,
     entries,
@@ -38,6 +41,86 @@ function App() {
 
   const reminderCount = summary.upcoming_count + summary.overdue_count;
   const isDashboard = activeNav === "Dashboard";
+
+  const pushRenewalBanner = useCallback((banner: RenewalBannerItem) => {
+    setRenewalBanners((prev) => (prev.some((item) => item.id === banner.id) ? prev : [...prev, banner]));
+  }, []);
+
+  const dismissRenewalBanner = useCallback(
+    (item: RenewalBannerItem) => {
+      setRenewalBanners((prev) => prev.filter((b) => b.id !== item.id));
+      if (item.notificationId !== undefined) {
+        void ackNotification(item.notificationId);
+      }
+    },
+    [ackNotification],
+  );
+
+  const viewRenewalBanner = useCallback(
+    (item: RenewalBannerItem) => {
+      dismissRenewalBanner(item);
+      setProfilesFilter("all");
+      setProfilesSearch(item.accountName);
+      setActiveNav("Profiles");
+      const win = getCurrentWindow();
+      void win
+        .unminimize()
+        .then(() => win.show())
+        .then(() => win.setFocus())
+        .catch(() => undefined);
+    },
+    [dismissRenewalBanner],
+  );
+
+  useEffect(() => {
+    if (seenNotificationIds.current === null) {
+      seenNotificationIds.current = new Set(notifications.map((n) => n.id));
+      return;
+    }
+    for (const item of notifications) {
+      if (seenNotificationIds.current.has(item.id)) continue;
+      seenNotificationIds.current.add(item.id);
+      if (item.acknowledged) continue;
+
+      const entry = entries.find((e) => e.id === item.entry_id);
+      const profile = entry ? profiles.find((p) => p.id === entry.profile_id) : undefined;
+      pushRenewalBanner({
+        id: `notif-${item.id}`,
+        accountName: profile?.name ?? "Account",
+        platformName: profile?.provider ?? entry?.label ?? item.title,
+        detail: item.body || "Credits reset and ready to use.",
+        notificationId: item.id,
+      });
+    }
+  }, [entries, notifications, profiles, pushRenewalBanner]);
+
+  const handleResetEntry = useCallback(
+    async (entryId: number) => {
+      const updated = await resetEntry(entryId);
+      const profile = profiles.find((p) => p.id === updated.profile_id);
+      pushRenewalBanner({
+        id: `reset-${entryId}-${Date.now()}`,
+        accountName: profile?.name ?? "Account",
+        platformName: profile?.provider ?? updated.label,
+        detail: "Credits reset and ready to use.",
+      });
+      return updated;
+    },
+    [profiles, pushRenewalBanner, resetEntry],
+  );
+
+  function triggerTestRenewalBanner() {
+    const sampleEntry = entries[0];
+    const sampleProfile = sampleEntry
+      ? profiles.find((p) => p.id === sampleEntry.profile_id)
+      : profiles[0];
+    pushRenewalBanner({
+      id: `test-${Date.now()}`,
+      accountName: sampleProfile?.name ?? "Personal",
+      platformName: sampleProfile?.provider ?? sampleEntry?.label ?? "Claude",
+      detail: "Credits reset · Next renewal cycle started.",
+    });
+  }
 
   function openProfiles(filter: AccountFilter = "all", search = "") {
     setProfilesFilter(filter);
@@ -101,6 +184,13 @@ function App() {
 
       <div className="main-column">
         <header className="window-titlebar" data-tauri-drag-region>
+          <button
+            type="button"
+            className="temp-banner-test-btn"
+            onClick={triggerTestRenewalBanner}
+          >
+            Test Renewal Banner
+          </button>
           <div className="window-controls">
             <button
               type="button"
@@ -150,6 +240,12 @@ function App() {
           </div>
         </header>
         <main className={`workspace${isDashboard ? "" : " workspace-scrollable"}`}>
+          <RenewalBannerStack
+            items={renewalBanners}
+            durationMs={renewalBanners.length > 2 ? 2500 : 4000}
+            onView={viewRenewalBanner}
+            onDismiss={dismissRenewalBanner}
+          />
           {error ? (
             <div className="ipc-error-banner" role="alert">
               {error}
@@ -175,18 +271,18 @@ function App() {
               onSaveProfile={saveProfile}
               onSaveEntry={saveEntry}
               onLogUsage={logUsage}
-              onResetEntry={resetEntry}
+              onResetEntry={handleResetEntry}
               onDeleteEntry={removeEntry}
             />
           ) : activeNav === "Calendar" ? (
-            <CalendarView profiles={profiles} entries={entries} onResetEntry={resetEntry} />
+            <CalendarView profiles={profiles} entries={entries} onResetEntry={handleResetEntry} />
           ) : activeNav === "Reminders" ? (
             <NotificationsView
               profiles={profiles}
               entries={entries}
               notifications={notifications}
               onAcknowledge={ackNotification}
-              onResetEntry={resetEntry}
+              onResetEntry={handleResetEntry}
             />
           ) : (
             <section className="empty-state-card">

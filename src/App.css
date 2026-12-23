@@ -621,6 +621,91 @@ button:focus-visible {
   color: var(--color-cobalt-start);
 }
 
+.platform-breakdown-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.platform-breakdown-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.platform-breakdown-row:hover {
+  border-color: var(--color-border);
+  background: var(--color-surface-hover);
+}
+
+.platform-breakdown-badge {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--tone-border, var(--color-border));
+  border-radius: 9px;
+  color: var(--tone-fg, var(--color-primary));
+  background: var(--tone-bg, var(--color-primary-subtle));
+}
+
+.platform-breakdown-meta {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 5px;
+}
+
+.platform-breakdown-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.platform-breakdown-name {
+  overflow: hidden;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.platform-breakdown-count {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+
+.platform-breakdown-bar-track {
+  width: 100%;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-border-subtle);
+}
+
+.platform-breakdown-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--tone-fg, var(--color-primary));
+  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .overview-body {
   display: flex;
   flex: 1;
@@ -2827,4 +2912,146 @@ h2 {
   background: var(--color-danger-bg);
   font-size: 16px;
   cursor: pointer;
+}
+
+.temp-banner-test-btn {
+  -webkit-app-region: no-drag;
+  margin-right: 10px;
+  padding: 4px 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: var(--color-rail);
+  color: var(--color-rail-text);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.temp-banner-test-btn:hover {
+  background: var(--color-rail-active);
+  border-color: var(--color-rail-mark);
+}
+
+.renewal-banner-stack {
+  position: fixed;
+  bottom: 18px;
+  right: 18px;
+  z-index: 90;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 10px;
+  width: min(390px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.renewal-banner {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-rail-border);
+  border-left: 3px solid var(--color-rail-mark);
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--color-rail) 0%, var(--color-rail-deep) 100%);
+  color: var(--color-rail-text);
+  box-shadow: 0 14px 32px rgba(11, 15, 25, 0.28);
+  animation: renewal-banner-in 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes renewal-banner-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.renewal-banner-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: rgba(20, 184, 166, 0.14);
+  color: var(--color-rail-mark);
+}
+
+.renewal-banner-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.renewal-banner-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--color-rail-text);
+}
+
+.renewal-banner-title strong {
+  font-weight: 700;
+}
+
+.renewal-banner-sep {
+  color: var(--color-rail-mark);
+}
+
+.renewal-banner-detail {
+  margin: 3px 0 0;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--color-rail-text-muted);
+}
+
+.renewal-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.renewal-banner-view {
+  padding: 5px 10px;
+  border: 1px solid rgba(20, 184, 166, 0.35);
+  border-radius: 6px;
+  background: rgba(15, 118, 110, 0.28);
+  color: var(--color-rail-text);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.renewal-banner-view:hover {
+  background: var(--color-rail-active);
+  border-color: var(--color-rail-mark);
+}
+
+.renewal-banner-close {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-rail-text-muted);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.renewal-banner-close:hover {
+  background: var(--color-rail-hover);
+  color: var(--color-rail-text);
 }

@@ -14,7 +14,8 @@
       {
         "title": "Credit Tally",
         "decorations": false,
-        "width": 1120,
+        "visible": false,
+        "width": 1180,
         "height": 760,
         "minWidth": 360,
         "minHeight": 540,

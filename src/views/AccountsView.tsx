@@ -15,6 +15,7 @@ type AccountsViewProps = {
   profiles: Profile[];
   entries: CreditEntry[];
   filter: AccountFilter;
+  initialSearch?: string;
   onFilterChange: (filter: AccountFilter) => void;
   onSaveProfile: (input: ProfileInput) => Promise<Profile>;
   onSaveEntry: (input: CreditEntryInput) => Promise<CreditEntry>;
@@ -276,13 +277,14 @@ export function AccountsView({
   profiles,
   entries,
   filter,
+  initialSearch = "",
   onFilterChange,
   onSaveProfile,
   onSaveEntry,
   onLogUsage,
 }: AccountsViewProps) {
   const [selectedProfileId, setSelectedProfileId] = useState<number | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -311,6 +313,10 @@ export function AccountsView({
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const modalSheetRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setSearchQuery(initialSearch);
+  }, [initialSearch]);
 
   useEffect(() => {
     if (!calendarOpen) {
