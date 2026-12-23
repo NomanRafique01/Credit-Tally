@@ -42,13 +42,31 @@
   --color-neutral-bg: #f0f2f5;
 
   /* Navigation rail */
-  --color-rail: #182d4b;
-  --color-rail-text: #eef3f8;
-  --color-rail-text-muted: #aebfd1;
-  --color-rail-nav: #c9d6e2;
-  --color-rail-border: #35506e;
-  --color-rail-active: #284d7c;
-  --color-rail-mark: #7995b4;
+  --color-rail: #091d42;
+  --color-rail-deep: #061430;
+  --color-rail-text: #f3f7fc;
+  --color-rail-text-muted: #9eb3d4;
+  --color-rail-nav: #c8d6eb;
+  --color-rail-border: #1b3666;
+  --color-rail-active: #1659d8;
+  --color-rail-hover: #102a5c;
+  --color-rail-mark: #4c82e8;
+
+  /* Cobalt banner & semantic KPI tints */
+  --color-cobalt-start: #0f3f9e;
+  --color-cobalt-end: #1d64e8;
+  --color-kpi-blue-bg: #f1f6ff;
+  --color-kpi-blue-border: #dbe7fe;
+  --color-kpi-blue-icon: #2563eb;
+  --color-kpi-green-bg: #eefaf4;
+  --color-kpi-green-border: #d2f1e1;
+  --color-kpi-green-icon: #16a34a;
+  --color-kpi-violet-bg: #f5f2ff;
+  --color-kpi-violet-border: #e3dbfe;
+  --color-kpi-violet-icon: #7c3aed;
+  --color-kpi-amber-bg: #fff5ed;
+  --color-kpi-amber-border: #fde2ce;
+  --color-kpi-amber-icon: #ea580c;
 
   /* Shared utility colors */
   --color-white: #ffffff;
