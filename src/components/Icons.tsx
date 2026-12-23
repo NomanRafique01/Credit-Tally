@@ -142,8 +142,6 @@ export function NavigationIcon({ item, ...props }: IconProps & { item: TallyNavI
   switch (item) {
     case "Dashboard":
       return <DashboardIcon {...props} />;
-    case "Accounts":
-      return <AccountsIcon {...props} />;
     case "Profiles":
       return <ProfilesIcon {...props} />;
     case "Reminders":
