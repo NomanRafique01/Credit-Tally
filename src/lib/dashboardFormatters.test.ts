@@ -1,5 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { formatReminderMessage } from "./dashboardFormatters";
+import { computeDonutRing, formatReminderMessage } from "./dashboardFormatters";
+
+describe("computeDonutRing", () => {
+  it("handles zero total without NaN", () => {
+    const ring = computeDonutRing(0, 0, 62);
+    expect(ring.percentage).toBe(0);
+    expect(ring.dashOffset).toBeCloseTo(ring.circumference);
+  });
+
+  it("computes partial and full percentages accurately", () => {
+    const partial = computeDonutRing(3, 4, 62);
+    expect(partial.percentage).toBe(75);
+    expect(partial.dashOffset).toBeCloseTo(partial.circumference * 0.25);
+
+    const full = computeDonutRing(5, 5, 62);
+    expect(full.percentage).toBe(100);
+    expect(full.dashOffset).toBeCloseTo(0);
+  });
+});
 
 describe("formatReminderMessage", () => {
   it("renders a helpful empty state when no upcoming renewal exists", () => {
