@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import appIconUrl from "./assets/app-icon.png";
 import { NavigationIcon } from "./components/Icons";
 import {
@@ -97,6 +98,55 @@ function App() {
       </aside>
 
       <div className="main-column">
+        <header className="window-titlebar" data-tauri-drag-region>
+          <div className="window-controls">
+            <button
+              type="button"
+              className="window-control-btn"
+              aria-label="Minimize window"
+              onClick={() => {
+                void getCurrentWindow().minimize().catch(() => undefined);
+              }}
+            >
+              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                <line x1="1" y1="5" x2="9" y2="5" stroke="currentColor" strokeWidth="1.2" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="window-control-btn"
+              aria-label="Maximize or restore window"
+              onClick={() => {
+                void getCurrentWindow().toggleMaximize().catch(() => undefined);
+              }}
+            >
+              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                <rect
+                  x="1.5"
+                  y="1.5"
+                  width="7"
+                  height="7"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.2"
+                />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="window-control-btn is-close"
+              aria-label="Close window"
+              onClick={() => {
+                void getCurrentWindow().close().catch(() => undefined);
+              }}
+            >
+              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                <line x1="1.5" y1="1.5" x2="8.5" y2="8.5" stroke="currentColor" strokeWidth="1.2" />
+                <line x1="8.5" y1="1.5" x2="1.5" y2="8.5" stroke="currentColor" strokeWidth="1.2" />
+              </svg>
+            </button>
+          </div>
+        </header>
         <main className={`workspace${isDashboard ? "" : " workspace-scrollable"}`}>
           {error ? (
             <div className="ipc-error-banner" role="alert">
