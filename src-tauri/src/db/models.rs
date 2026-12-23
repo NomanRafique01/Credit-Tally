@@ -123,9 +123,41 @@ pub struct DueReminder {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct NotificationLogItem {
+    pub id: i64,
+    pub rule_id: i64,
+    pub entry_id: i64,
+    pub title: String,
+    pub body: String,
+    pub fired_at: String,
+    pub acknowledged: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct DashboardSummary {
     pub profile_count: i64,
     pub entry_count: i64,
     pub upcoming_count: i64,
     pub overdue_count: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct AppSettings {
+    pub upcoming_window_hours: i64,
+    pub default_lead_minutes: i64,
+    pub notifications_enabled: bool,
+    pub currency_unit: String,
+    pub theme: String,
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        Self {
+            upcoming_window_hours: 48,
+            default_lead_minutes: 1440,
+            notifications_enabled: true,
+            currency_unit: "credits".to_string(),
+            theme: "system".to_string(),
+        }
+    }
 }
