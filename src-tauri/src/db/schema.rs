@@ -84,5 +84,15 @@ pub fn apply_migrations(conn: &Connection) -> Result<(), rusqlite::Error> {
         )?;
     }
 
+    if current_version < 2 {
+        conn.execute_batch(
+            "ALTER TABLE profiles ADD COLUMN icon TEXT NOT NULL DEFAULT 'sparkles';",
+        )?;
+        conn.execute(
+            "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (2, datetime('now'))",
+            [],
+        )?;
+    }
+
     Ok(())
 }

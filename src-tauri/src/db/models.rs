@@ -49,6 +49,7 @@ pub struct Profile {
     pub provider: String,
     pub category: String,
     pub notes: String,
+    pub icon: String,
     pub archived: bool,
     pub created_at: String,
     pub updated_at: String,
@@ -61,6 +62,8 @@ pub struct ProfileInput {
     pub provider: String,
     pub category: String,
     pub notes: String,
+    #[serde(default)]
+    pub icon: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
