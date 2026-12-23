@@ -1,21 +1,10 @@
 :root {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #202631;
-  background: #f7f8fa;
+  color: var(--color-text-primary);
+  background: var(--color-bg);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  --color-bg: #f7f8fa;
-  --color-surface: #ffffff;
-  --color-surface-muted: #f0f2f5;
-  --color-border: #e5e7eb;
-  --color-ink: #202631;
-  --color-ink-muted: #697586;
-  --color-primary: #58718f;
-  --color-primary-dark: #405a78;
-  --color-rail: #182d4b;
-  --color-rail-ink: #eef3f8;
-  --color-success: #66869a;
 }
 
 * {
@@ -41,7 +30,7 @@ button {
 }
 
 button:focus-visible {
-  outline: 3px solid #a8bbd0;
+  outline: 3px solid var(--color-focus-ring);
   outline-offset: 2px;
 }
 
@@ -57,7 +46,7 @@ button:focus-visible {
   flex-direction: column;
   gap: 42px;
   padding: 28px 18px 24px;
-  color: var(--color-rail-ink);
+  color: var(--color-rail-text);
   background: var(--color-rail);
 }
 
@@ -72,8 +61,8 @@ button:focus-visible {
   width: 42px;
   height: 42px;
   place-items: center;
-  border: 1px solid #7995b4;
-  color: #ffffff;
+  border: 1px solid var(--color-rail-mark);
+  color: var(--color-white);
   font-size: 20px;
   font-weight: 700;
 }
@@ -97,7 +86,7 @@ button:focus-visible {
 
 .brand-subtitle {
   margin-top: 2px;
-  color: #aebfd1;
+  color: var(--color-rail-text-muted);
   font-size: 12px;
 }
 
@@ -113,7 +102,7 @@ button:focus-visible {
   gap: 12px;
   border: 0;
   padding: 0 12px;
-  color: #c9d6e2;
+  color: var(--color-rail-nav);
   background: transparent;
   cursor: pointer;
   text-align: left;
@@ -121,8 +110,8 @@ button:focus-visible {
 
 .navigation-item:hover,
 .navigation-item.is-active {
-  color: #ffffff;
-  background: #284d7c;
+  color: var(--color-white);
+  background: var(--color-rail-active);
 }
 
 .navigation-glyph {
@@ -140,9 +129,9 @@ button:focus-visible {
   align-items: center;
   gap: 8px;
   margin-top: auto;
-  border-top: 1px solid #35506e;
+  border-top: 1px solid var(--color-rail-border);
   padding-top: 18px;
-  color: #aebfd1;
+  color: var(--color-rail-text-muted);
   font-size: 12px;
 }
 
@@ -170,7 +159,7 @@ button:focus-visible {
 
 .eyebrow,
 .panel-kicker {
-  color: var(--color-primary-dark);
+  color: var(--color-primary-text);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -180,7 +169,7 @@ button:focus-visible {
 h1,
 h2 {
   margin: 0;
-  color: var(--color-ink);
+  color: var(--color-text-primary);
   letter-spacing: -0.035em;
 }
 
@@ -201,7 +190,7 @@ h2 {
 .header-copy {
   max-width: 620px;
   margin-top: 18px;
-  color: var(--color-ink-muted);
+  color: var(--color-text-secondary);
   font-size: 17px;
   line-height: 1.55;
 }
@@ -211,7 +200,7 @@ h2 {
   min-height: 44px;
   align-items: center;
   gap: 8px;
-  color: var(--color-ink-muted);
+  color: var(--color-text-secondary);
   font-size: 13px;
   white-space: nowrap;
 }
@@ -227,7 +216,7 @@ h2 {
 .foundation-panel p {
   max-width: 680px;
   margin: 18px 0 0;
-  color: var(--color-ink-muted);
+  color: var(--color-text-secondary);
   font-size: 16px;
   line-height: 1.6;
 }
@@ -242,19 +231,19 @@ h2 {
 
 .primary-action {
   min-height: 44px;
-  border: 1px solid var(--color-primary-dark);
+  border: 1px solid var(--color-primary-text);
   padding: 0 18px;
-  color: #ffffff;
+  color: var(--color-white);
   background: var(--color-primary);
   cursor: pointer;
 }
 
 .primary-action:hover {
-  background: var(--color-primary-dark);
+  background: var(--color-primary-hover);
 }
 
 .secondary-note {
-  color: var(--color-ink-muted);
+  color: var(--color-text-secondary);
   font-size: 14px;
 }
 
@@ -263,7 +252,7 @@ h2 {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-top: 24px;
   border: 1px solid var(--color-border);
-  background: var(--color-surface-muted);
+  background: var(--color-bg-secondary);
 }
 
 .metric-strip > div {
@@ -280,14 +269,14 @@ h2 {
 }
 
 .metric-strip strong {
-  color: var(--color-ink);
+  color: var(--color-text-primary);
   font-size: 30px;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 
 .metric-strip span {
-  color: var(--color-ink-muted);
+  color: var(--color-text-secondary);
   font-size: 13px;
 }
 

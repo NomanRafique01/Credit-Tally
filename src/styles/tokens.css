@@ -1,0 +1,56 @@
+:root {
+  color-scheme: light;
+
+  /* Application surfaces */
+  --color-bg: #f7f8fa;
+  --color-bg-secondary: #f0f2f5;
+  --color-surface: #ffffff;
+  --color-surface-hover: #f5f6f8;
+  --color-surface-active: #ebeef2;
+
+  /* Borders */
+  --color-border: #e5e7eb;
+  --color-border-subtle: #eef0f3;
+  --color-border-strong: #d5dae1;
+
+  /* Text */
+  --color-text-primary: #202631;
+  --color-text-secondary: #697586;
+  --color-text-tertiary: #98a1ae;
+  --color-text-disabled: #b8c0ca;
+
+  /* TALLY primary */
+  --color-primary: #58718f;
+  --color-primary-hover: #49627f;
+  --color-primary-active: #3d5571;
+  --color-primary-subtle: #eaf0f6;
+  --color-primary-text: #405a78;
+  --color-accent: #a8bbd0;
+  --color-accent-soft: #f0f4f8;
+
+  /* Semantic status */
+  --color-warning: #c18a45;
+  --color-warning-bg: #fbf4e9;
+  --color-warning-border: #efdfc5;
+  --color-danger: #c56b6b;
+  --color-danger-bg: #fbeeee;
+  --color-danger-border: #f0d6d6;
+  --color-success: #66869a;
+  --color-success-bg: #edf3f6;
+  --color-success-border: #d8e4eb;
+  --color-neutral: #788493;
+  --color-neutral-bg: #f0f2f5;
+
+  /* Navigation rail */
+  --color-rail: #182d4b;
+  --color-rail-text: #eef3f8;
+  --color-rail-text-muted: #aebfd1;
+  --color-rail-nav: #c9d6e2;
+  --color-rail-border: #35506e;
+  --color-rail-active: #284d7c;
+  --color-rail-mark: #7995b4;
+
+  /* Shared utility colors */
+  --color-white: #ffffff;
+  --color-focus-ring: #a8bbd0;
+}
