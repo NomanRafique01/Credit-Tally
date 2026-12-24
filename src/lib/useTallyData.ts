@@ -2,7 +2,10 @@ import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { KpiMetrics } from "../components/KpiStrip";
 import type { RenewalTimelineItem } from "../components/RenewalTimelineCard";
+import { buildCalendarRenewalEvents } from "./calendarUtils";
+import { formatRenewalCountdown } from "./creditFormatters";
 import type { UpcomingRenewalSummary } from "./dashboardFormatters";
+import { formatDateTime12Hr } from "./timeUtils";
 import {
   acknowledgeNotification,
   adjustUsage,
@@ -123,14 +126,6 @@ export function useTallyData() {
     };
   }, [refresh]);
 
-  const profileById = useMemo(() => {
-    const map = new Map<number, Profile>();
-    for (const profile of profiles) {
-      map.set(profile.id, profile);
-    }
-    return map;
-  }, [profiles]);
-
   const kpiMetrics: KpiMetrics = useMemo(() => {
     const entriesByProfile = new Map<number, CreditEntry[]>();
     for (const entry of entries) {
@@ -178,55 +173,91 @@ export function useTallyData() {
   }, [profiles, entries]);
 
   const upcomingRenewal: UpcomingRenewalSummary | null = useMemo(() => {
-    const withReset = entries.filter((e) => {
-      const profile = profileById.get(e.profile_id);
-      return e.next_reset_at !== null && (!profile || !profile.archived);
-    });
-    if (withReset.length === 0) {
+    const now = new Date();
+    const events = buildCalendarRenewalEvents(profiles, entries, now);
+    if (events.length === 0) {
       return null;
     }
-    const next = withReset[0];
-    if (!next.next_reset_at) {
-      return null;
-    }
-    const profile = profileById.get(next.profile_id);
-    const accountName = profile ? `${profile.name} · ${next.label}` : next.label;
+    const next = events[0];
+    const iso = next.resetDate.toISOString();
     return {
-      accountName,
-      daysUntilRenewal: daysUntil(next.next_reset_at),
-      renewalDateLabel: formatShortDate(next.next_reset_at),
+      accountName: `${next.profileName} · ${next.platform}`,
+      daysUntilRenewal: daysUntil(iso, now),
+      renewalDateLabel: formatShortDate(iso),
     };
-  }, [entries, profileById]);
+  }, [profiles, entries]);
 
   const timelineItems: RenewalTimelineItem[] = useMemo(() => {
-    return entries
-      .filter((e) => e.next_reset_at !== null || e.last_reset_at !== null)
-      .slice(0, 5)
-      .map((entry) => {
-        const profile = profileById.get(entry.profile_id);
-        const title = profile ? `${profile.name} — ${entry.label}` : entry.label;
-        const dateIso = entry.next_reset_at ?? entry.last_reset_at ?? entry.updated_at;
-        let state: RenewalTimelineItem["state"] = "upcoming";
-        let statusLabel = "Scheduled";
-        if (entry.status === "overdue") {
-          state = "overdue";
-          statusLabel = "Overdue";
-        } else if (entry.status === "upcoming") {
-          state = "upcoming";
-          statusLabel = "Due Soon";
-        } else if (entry.last_reset_at && !entry.next_reset_at) {
-          state = "completed";
-          statusLabel = "Reset";
-        }
-        return {
-          id: String(entry.id),
-          dateLabel: formatShortDate(dateIso),
-          title,
-          statusLabel,
-          state,
-        };
+    const now = new Date();
+    const isSameLocalDay = (iso: string) => {
+      const d = new Date(iso);
+      return (
+        !Number.isNaN(d.getTime()) &&
+        d.getFullYear() === now.getFullYear() &&
+        d.getMonth() === now.getMonth() &&
+        d.getDate() === now.getDate()
+      );
+    };
+
+    const profileMap = new Map<number, Profile>();
+    for (const p of profiles) {
+      profileMap.set(p.id, p);
+    }
+
+    // Pin platforms renewed today at the top of the timeline for the day
+    const renewedTodayItems: RenewalTimelineItem[] = [];
+    const pinnedEntryIds = new Set<number>();
+
+    const recentResetEntries = entries
+      .filter((e) => e.last_reset_at !== null && isSameLocalDay(e.last_reset_at))
+      .sort(
+        (a, b) =>
+          new Date(b.last_reset_at!).getTime() - new Date(a.last_reset_at!).getTime(),
+      );
+
+    for (const entry of recentResetEntries) {
+      const profile = profileMap.get(entry.profile_id);
+      if (profile?.archived) continue;
+      pinnedEntryIds.add(entry.id);
+      renewedTodayItems.push({
+        id: `recent-${entry.id}`,
+        accountName: profile?.name.trim() || `Account #${entry.profile_id}`,
+        platform: profile?.provider.trim() || entry.label || "General",
+        dateLabel: formatDateTime12Hr(entry.last_reset_at!),
+        countdownLabel: "Renewed today",
+        statusLabel: "Renewed",
+        state: "completed",
       });
-  }, [entries, profileById]);
+    }
+
+    const events = buildCalendarRenewalEvents(profiles, entries, now).filter(
+      (ev) => !ev.entry || !pinnedEntryIds.has(ev.entry.id),
+    );
+
+    const upcomingItems: RenewalTimelineItem[] = events.map((ev) => {
+      const iso = ev.resetDate.toISOString();
+      const diffDays = daysUntil(iso, now);
+      let state: RenewalTimelineItem["state"] = "upcoming";
+      let statusLabel = diffDays <= 1 ? "Due Soon" : `In ${diffDays}d`;
+
+      if (ev.health === "overdue" || diffDays < 0) {
+        state = "overdue";
+        statusLabel = "Overdue";
+      }
+
+      return {
+        id: ev.id,
+        accountName: ev.profileName,
+        platform: ev.platform,
+        dateLabel: formatDateTime12Hr(iso),
+        countdownLabel: formatRenewalCountdown(iso, now),
+        statusLabel,
+        state,
+      };
+    });
+
+    return [...renewedTodayItems, ...upcomingItems].slice(0, 8);
+  }, [profiles, entries]);
 
   const saveProfile = useCallback(
     async (input: ProfileInput) => {
@@ -285,10 +316,13 @@ export function useTallyData() {
 
   const removeProfile = useCallback(
     async (profileIds: number[]) => {
-      for (const id of profileIds) {
+      const realIds = profileIds.filter((id) => id > 0);
+      for (const id of realIds) {
         await deleteProfile(id);
       }
-      await refresh();
+      if (realIds.length > 0) {
+        await refresh();
+      }
     },
     [refresh],
   );
