@@ -1,3 +1,4 @@
+import { AccountStateRingCard } from "../components/AccountStateRingCard";
 import { PlatformBreakdownCard } from "../components/PlatformBreakdownCard";
 import { KpiStrip, type KpiMetrics } from "../components/KpiStrip";
 import { ReminderCallout } from "../components/ReminderCallout";
@@ -48,6 +49,11 @@ export function DashboardView({
           profiles={profiles}
           onViewAll={() => onNavigateAccounts("all")}
           onSelectPlatform={(platform) => onNavigateAccounts("all", platform)}
+        />
+        <AccountStateRingCard
+          pendingAccounts={kpiMetrics.pendingAccounts}
+          renewedAccounts={kpiMetrics.renewedAccounts}
+          onSelectAccountState={(state) => onNavigateAccounts(state)}
         />
         <RenewalTimelineCard items={timelineItems} onViewCalendar={onNavigateCalendar} />
       </div>
