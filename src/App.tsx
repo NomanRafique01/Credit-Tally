@@ -11,16 +11,27 @@ import {
   type NotificationHistoryItem,
 } from "./lib/notificationHistory";
 import {
+  loadNotificationSoundEnabled,
+  loadSelectedTone,
+  playNotificationTone,
+  saveNotificationSoundEnabled,
+  saveSelectedTone,
+  type NotificationToneId,
+} from "./lib/notificationTones";
+import {
   TALLY_APP_NAME,
   TALLY_FOOTER_NAVIGATION,
   TALLY_NAVIGATION,
   type TallyNavItem,
 } from "./lib/appMetadata";
+import { buildCalendarRenewalEvents } from "./lib/calendarUtils";
+import { formatTime12Hr } from "./lib/timeUtils";
 import { useTallyData } from "./lib/useTallyData";
 import { AccountsView } from "./views/AccountsView";
 import { CalendarView } from "./views/CalendarView";
 import { DashboardView, type AccountFilter } from "./views/DashboardView";
 import { NotificationsView } from "./views/NotificationsView";
+import { SettingsView } from "./views/SettingsView";
 import "./App.css";
 
 function App() {
@@ -31,6 +42,8 @@ function App() {
   const [notificationHistory, setNotificationHistory] = useState<NotificationHistoryItem[]>(() =>
     loadNotificationHistory(),
   );
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => loadNotificationSoundEnabled());
+  const [selectedTone, setSelectedTone] = useState<NotificationToneId>(() => loadSelectedTone());
   const seenNotificationIds = useRef<Set<number> | null>(null);
   const {
     profiles,
@@ -52,19 +65,41 @@ function App() {
 
   const reminderCount = summary.upcoming_count + summary.overdue_count;
   const isDashboard = activeNav === "Dashboard";
+  const isCalendar = activeNav === "Calendar";
 
-  const pushRenewalBanner = useCallback((banner: RenewalBannerItem) => {
-    setRenewalBanners((prev) => (prev.some((item) => item.id === banner.id) ? prev : [...prev, banner]));
-    setNotificationHistory((prev) =>
-      appendNotificationHistory(prev, {
-        id: banner.id,
-        accountName: banner.accountName,
-        platformName: banner.platformName,
-        detail: banner.detail ?? "Credits reset and ready to use.",
-        firedAt: new Date().toISOString(),
-        notificationId: banner.notificationId,
-      }),
-    );
+  const pushRenewalBanner = useCallback(
+    (banner: RenewalBannerItem) => {
+      let added = false;
+      setRenewalBanners((prev) => {
+        if (prev.some((item) => item.id === banner.id)) return prev;
+        added = true;
+        return [...prev, banner];
+      });
+      if (added && soundEnabled) {
+        playNotificationTone(selectedTone);
+      }
+      setNotificationHistory((prev) =>
+        appendNotificationHistory(prev, {
+          id: banner.id,
+          accountName: banner.accountName,
+          platformName: banner.platformName,
+          detail: banner.detail ?? "Credits reset and ready to use.",
+          firedAt: new Date().toISOString(),
+          notificationId: banner.notificationId,
+        }),
+      );
+    },
+    [selectedTone, soundEnabled],
+  );
+
+  const handleToggleSound = useCallback((enabled: boolean) => {
+    setSoundEnabled(enabled);
+    saveNotificationSoundEnabled(enabled);
+  }, []);
+
+  const handleSelectTone = useCallback((toneId: NotificationToneId) => {
+    setSelectedTone(toneId);
+    saveSelectedTone(toneId);
   }, []);
 
   const handleClearHistory = useCallback(() => {
@@ -90,7 +125,7 @@ function App() {
       dismissRenewalBanner(item);
       setProfilesFilter("all");
       setProfilesSearch(item.accountName);
-      setActiveNav("Profiles");
+      setActiveNav("Accounts");
       const win = getCurrentWindow();
       void win
         .unminimize()
@@ -123,6 +158,63 @@ function App() {
     }
   }, [entries, notifications, profiles, pushRenewalBanner]);
 
+  useEffect(() => {
+    const FIRED_POPUPS_KEY = "tally.fired_renewal_popups.v1";
+    const RECENT_WINDOW_MS = 15 * 60 * 1000;
+
+    function loadFiredKeys(): Set<string> {
+      try {
+        const raw = window.localStorage.getItem(FIRED_POPUPS_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? new Set(parsed.filter((v): v is string => typeof v === "string")) : new Set();
+      } catch {
+        return new Set();
+      }
+    }
+
+    function saveFiredKeys(keys: Set<string>): void {
+      try {
+        window.localStorage.setItem(FIRED_POPUPS_KEY, JSON.stringify([...keys].slice(-200)));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
+    function checkDueRenewals() {
+      const now = new Date();
+      const nowMs = now.getTime();
+      const events = buildCalendarRenewalEvents(profiles, entries, now);
+      const firedKeys = loadFiredKeys();
+      let changed = false;
+
+      for (const ev of events) {
+        const resetMs = ev.resetDate.getTime();
+        const elapsedMs = nowMs - resetMs;
+        if (elapsedMs < 0 || elapsedMs > RECENT_WINDOW_MS) continue;
+
+        const key = `${ev.id}:${ev.resetDate.toISOString()}`;
+        if (firedKeys.has(key)) continue;
+
+        firedKeys.add(key);
+        changed = true;
+        pushRenewalBanner({
+          id: `due-${ev.id}-${resetMs}`,
+          accountName: ev.profileName,
+          platformName: ev.platform,
+          detail: `Scheduled renewal at ${formatTime12Hr(ev.resetDate)} — credits ready.`,
+        });
+      }
+
+      if (changed) {
+        saveFiredKeys(firedKeys);
+      }
+    }
+
+    checkDueRenewals();
+    const timer = window.setInterval(checkDueRenewals, 15_000);
+    return () => window.clearInterval(timer);
+  }, [entries, profiles, pushRenewalBanner]);
+
   const handleResetEntry = useCallback(
     async (entryId: number) => {
       const updated = await resetEntry(entryId);
@@ -141,7 +233,7 @@ function App() {
   function openProfiles(filter: AccountFilter = "all", search = "") {
     setProfilesFilter(filter);
     setProfilesSearch(search);
-    setActiveNav("Profiles");
+    setActiveNav("Accounts");
   }
 
   return (
@@ -248,7 +340,11 @@ function App() {
             </button>
           </div>
         </header>
-        <main className={`workspace${isDashboard ? "" : " workspace-scrollable"}`}>
+        <main
+          className={`workspace${
+            isCalendar ? " workspace-fixed" : isDashboard ? " workspace-dashboard" : " workspace-scrollable"
+          }`}
+        >
           <RenewalBannerStack
             items={renewalBanners}
             durationMs={renewalBanners.length > 2 ? 2500 : 4000}
@@ -270,12 +366,13 @@ function App() {
               onNavigateAccounts={openProfiles}
               onNavigateCalendar={() => setActiveNav("Calendar")}
             />
-          ) : activeNav === "Profiles" ? (
+          ) : activeNav === "Accounts" ? (
             <AccountsView
               profiles={profiles}
               entries={entries}
               filter={profilesFilter}
               initialSearch={profilesSearch}
+              onSearchChange={setProfilesSearch}
               onFilterChange={setProfilesFilter}
               onSaveProfile={saveProfile}
               onDeleteProfile={removeProfile}
@@ -293,14 +390,17 @@ function App() {
               onLoadSamples={handleLoadSampleHistory}
               onOpenAccount={(accountName) => openProfiles("all", accountName)}
             />
+          ) : activeNav === "Settings" ? (
+            <SettingsView
+              soundEnabled={soundEnabled}
+              selectedTone={selectedTone}
+              onToggleSound={handleToggleSound}
+              onSelectTone={handleSelectTone}
+            />
           ) : (
             <section className="empty-state-card">
               <h1>{activeNav}</h1>
-              <p>
-                {activeNav === "Settings"
-                  ? "Local backup, export, and notification preferences are scheduled for Phase 6."
-                  : `${TALLY_APP_NAME} — Local-first credit and renewal tracker.`}
-              </p>
+              <p>{`${TALLY_APP_NAME} — Local-first credit and renewal tracker.`}</p>
               <button type="button" className="btn-primary" onClick={() => setActiveNav("Dashboard")}>
                 Back to Dashboard
               </button>
