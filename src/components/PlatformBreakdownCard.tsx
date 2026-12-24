@@ -44,7 +44,7 @@ export function PlatformBreakdownCard({
   const maxCount = breakdown[0]?.count ?? 1;
 
   return (
-    <section className="dashboard-card" aria-labelledby="platform-breakdown-title">
+    <section className="dashboard-card platform-breakdown-card" aria-labelledby="platform-breakdown-title">
       <div className="dashboard-card-header">
         <div className="dashboard-card-title-group">
           <span className="dashboard-card-icon" aria-hidden="true">
@@ -59,9 +59,13 @@ export function PlatformBreakdownCard({
       </div>
 
       {breakdown.length === 0 ? (
-        <div className="timeline-empty-body">
-          <p className="timeline-empty-copy">
-            No platforms yet. Add an account to see your platform breakdown.
+        <div className="dashboard-empty-state">
+          <span className="dashboard-empty-icon" aria-hidden="true">
+            <ReportsIcon />
+          </span>
+          <strong className="dashboard-empty-title">No platforms yet</strong>
+          <p className="dashboard-empty-copy">
+            Add an account to see your platform breakdown.
           </p>
         </div>
       ) : (
