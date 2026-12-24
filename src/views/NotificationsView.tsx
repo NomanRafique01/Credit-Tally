@@ -1,5 +1,6 @@
 import { PlatformIcon } from "../components/PlatformIcon";
 import type { NotificationHistoryItem } from "../lib/notificationHistory";
+import { formatDateTime12Hr } from "../lib/timeUtils";
 
 type NotificationsViewProps = {
   history: NotificationHistoryItem[];
@@ -63,7 +64,7 @@ export function NotificationsView({
                   </strong>
                   <div className="profile-meta">{item.detail}</div>
                   <div className="entry-secondary">
-                    {new Date(item.firedAt).toLocaleString()}
+                    {formatDateTime12Hr(item.firedAt)}
                   </div>
                 </div>
                 <button
