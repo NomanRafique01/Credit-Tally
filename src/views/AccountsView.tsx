@@ -9,6 +9,17 @@ import type {
   ProfileInput,
   RenewalCadence,
 } from "../lib/ipc";
+import {
+  dateToTwelveHourTime,
+  extractTimeFromNotes,
+  formatDateTime12Hr,
+  formatTimeNote,
+  formatTwelveHourTime,
+  HOURS_12,
+  MINUTES_60,
+  to24HourParts,
+  type Meridiem,
+} from "../lib/timeUtils";
 import type { AccountFilter } from "./DashboardView";
 
 type AccountsViewProps = {
@@ -16,6 +27,7 @@ type AccountsViewProps = {
   entries: CreditEntry[];
   filter: AccountFilter;
   initialSearch?: string;
+  onSearchChange?: (search: string) => void;
   onFilterChange: (filter: AccountFilter) => void;
   onSaveProfile: (input: ProfileInput) => Promise<Profile>;
   onDeleteProfile: (profileIds: number[]) => Promise<void>;
@@ -28,6 +40,7 @@ type AccountsViewProps = {
 type PlatformEntryDraft = {
   platform: string;
   addedDate: string;
+  addedTime: string;
 };
 
 type ProfileDraft = {
@@ -35,6 +48,9 @@ type ProfileDraft = {
   name: string;
   provider: string;
   addedDate: string;
+  addedHour: string;
+  addedMinute: string;
+  addedMeridiem: Meridiem | "";
   icon: string;
   queuedPlatforms: PlatformEntryDraft[];
 };
@@ -137,13 +153,7 @@ function formatRenewalDateTime(isoOrDate: string): string {
   if (!isoOrDate) return "Not scheduled";
   const parsed = new Date(isoOrDate);
   if (Number.isNaN(parsed.getTime())) return isoOrDate;
-  return parsed.toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return formatDateTime12Hr(parsed);
 }
 
 function getPlatformRenewalInfo(profile: Profile, profileEntries: CreditEntry[]) {
@@ -165,7 +175,13 @@ function getPlatformRenewalInfo(profile: Profile, profileEntries: CreditEntry[])
     if (baseStr) {
       const base = new Date(`${baseStr}T00:00:00`);
       if (!Number.isNaN(base.getTime())) {
-        if (!Number.isNaN(created.getTime())) {
+        const savedTime = extractTimeFromNotes(profile.notes);
+        const timeParts = savedTime
+          ? to24HourParts(savedTime.hour, savedTime.minute, savedTime.meridiem)
+          : null;
+        if (timeParts) {
+          base.setHours(timeParts.hours, timeParts.minutes, 0, 0);
+        } else if (!Number.isNaN(created.getTime())) {
           base.setHours(created.getHours(), created.getMinutes(), 0, 0);
         }
         base.setMonth(base.getMonth() + 1);
@@ -270,6 +286,9 @@ const EMPTY_PROFILE_DRAFT: ProfileDraft = {
   name: "",
   provider: "Antigravity",
   addedDate: todayDateInput(),
+  addedHour: "",
+  addedMinute: "",
+  addedMeridiem: "",
   icon: "person",
   queuedPlatforms: [],
 };
@@ -279,6 +298,7 @@ export function AccountsView({
   entries,
   filter,
   initialSearch = "",
+  onSearchChange,
   onFilterChange,
   onSaveProfile,
   onDeleteProfile,
@@ -297,8 +317,11 @@ export function AccountsView({
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [monthMenuOpen, setMonthMenuOpen] = useState(false);
   const [yearMenuOpen, setYearMenuOpen] = useState(false);
+  const [hourMenuOpen, setHourMenuOpen] = useState(false);
+  const [minuteMenuOpen, setMinuteMenuOpen] = useState(false);
   const [dateText, setDateText] = useState("");
   const [dateFormatError, setDateFormatError] = useState<string | null>(null);
+  const [timeError, setTimeError] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
   const [calendarMonth, setCalendarMonth] = useState(() => {
     const now = new Date();
@@ -310,7 +333,6 @@ export function AccountsView({
   const [entryModalOpen, setEntryModalOpen] = useState(false);
   const [entryDraft, setEntryDraft] = useState<EntryDraft | null>(null);
 
-  const [testStatesEnabled, setTestStatesEnabled] = useState(true);
   const [usageTarget, setUsageTarget] = useState<CreditEntry | null>(null);
   const [usageDelta, setUsageDelta] = useState("1");
   const [pendingDeleteGroup, setPendingDeleteGroup] = useState<{
@@ -333,6 +355,14 @@ export function AccountsView({
       setYearMenuOpen(false);
       return;
     }
+    const sheet = modalSheetRef.current;
+    if (sheet) {
+      sheet.scrollTo({ top: 0 });
+    }
+  }, [calendarOpen]);
+
+  useEffect(() => {
+    if (!hourMenuOpen && !minuteMenuOpen) return;
     const rafId = window.requestAnimationFrame(() => {
       const sheet = modalSheetRef.current;
       if (sheet) {
@@ -340,7 +370,7 @@ export function AccountsView({
       }
     });
     return () => window.cancelAnimationFrame(rafId);
-  }, [calendarOpen]);
+  }, [hourMenuOpen, minuteMenuOpen]);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -348,10 +378,18 @@ export function AccountsView({
         event.preventDefault();
         searchInputRef.current?.focus();
       } else if (event.key === "Escape") {
+        if (calendarOpen) {
+          setMonthMenuOpen(false);
+          setYearMenuOpen(false);
+          setCalendarOpen(false);
+          return;
+        }
         setPlatformMenuOpen(false);
         setMonthMenuOpen(false);
         setYearMenuOpen(false);
         setCalendarOpen(false);
+        setHourMenuOpen(false);
+        setMinuteMenuOpen(false);
         setSelectedProfileId(null);
         setProfileModalOpen(false);
         setEntryModalOpen(false);
@@ -361,7 +399,7 @@ export function AccountsView({
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  }, [calendarOpen]);
 
   const entriesByProfile = useMemo(() => {
     const map = new Map<number, CreditEntry[]>();
@@ -416,7 +454,7 @@ export function AccountsView({
       }
     }
 
-    const enriched = Array.from(groups.values()).map((group, groupIndex) => {
+    const enriched = Array.from(groups.values()).map((group) => {
       const renewedPlatforms = new Set<string>();
       for (const row of group.rows) {
         const platform = row.provider.trim();
@@ -424,22 +462,6 @@ export function AccountsView({
         const rowEntries = entriesByProfile.get(row.id) ?? [];
         if (rowEntries.some((e) => e.last_reset_at !== null)) {
           renewedPlatforms.add(platform);
-        }
-      }
-
-      // Test states for previewing partial & full renewals in Profiles
-      if (testStatesEnabled) {
-        if (groupIndex === 0 && group.platforms.length > 0) {
-          // First profile: partially renewed (first half of platforms)
-          const half = Math.max(1, Math.floor(group.platforms.length / 2));
-          for (let i = 0; i < half; i += 1) {
-            renewedPlatforms.add(group.platforms[i]);
-          }
-        } else if (groupIndex === 1 && group.platforms.length > 0) {
-          // Second profile: all platforms renewed -> Renewed badge
-          for (const platform of group.platforms) {
-            renewedPlatforms.add(platform);
-          }
         }
       }
 
@@ -462,7 +484,7 @@ export function AccountsView({
       return enriched.filter((g) => g.allRenewed);
     }
     return enriched;
-  }, [entriesByProfile, filteredProfiles, filter, testStatesEnabled]);
+  }, [entriesByProfile, filteredProfiles, filter]);
 
   const selectedGroup = useMemo(() => {
     if (selectedProfileId === null) return null;
@@ -486,7 +508,10 @@ export function AccountsView({
     setMonthMenuOpen(false);
     setYearMenuOpen(false);
     setCalendarOpen(false);
+    setHourMenuOpen(false);
+    setMinuteMenuOpen(false);
     setDateFormatError(null);
+    setTimeError(null);
     setNameError(null);
     setAddingCustomPlatform(false);
     setNewPlatformName("");
@@ -497,6 +522,9 @@ export function AccountsView({
     setProfileDraft({
       ...EMPTY_PROFILE_DRAFT,
       addedDate: today,
+      addedHour: "",
+      addedMinute: "",
+      addedMeridiem: "",
       icon: pickRandomIconId(),
       queuedPlatforms: [],
     });
@@ -509,7 +537,10 @@ export function AccountsView({
     setMonthMenuOpen(false);
     setYearMenuOpen(false);
     setCalendarOpen(false);
+    setHourMenuOpen(false);
+    setMinuteMenuOpen(false);
     setDateFormatError(null);
+    setTimeError(null);
     setNameError(null);
     setAddingCustomPlatform(false);
     setNewPlatformName("");
@@ -521,11 +552,17 @@ export function AccountsView({
     if (!Number.isNaN(parsed.getTime())) {
       setCalendarMonth({ year: parsed.getFullYear(), month: parsed.getMonth() });
     }
+    const existingTime =
+      extractTimeFromNotes(profile.notes) ??
+      dateToTwelveHourTime(new Date(profile.created_at));
     setProfileDraft({
       id: profile.id,
       name: profile.name,
       provider: profile.provider || PRESET_PLATFORMS[0],
       addedDate: resolvedDate,
+      addedHour: existingTime?.hour ?? "",
+      addedMinute: existingTime?.minute ?? "",
+      addedMeridiem: existingTime?.meridiem ?? "",
       icon: profile.icon || pickRandomIconId(),
       queuedPlatforms: [],
     });
@@ -588,7 +625,17 @@ export function AccountsView({
         ? registerCustomPlatform(newPlatformName)
         : profileDraft.provider;
     if (!currentPlatform) return;
+    if (!profileDraft.addedHour || !profileDraft.addedMinute || !profileDraft.addedMeridiem) {
+      setTimeError("Please select a time (hour, minute, and AM/PM).");
+      return;
+    }
+    setTimeError(null);
     const currentDate = profileDraft.addedDate || todayDateInput();
+    const currentTime = formatTwelveHourTime(
+      profileDraft.addedHour,
+      profileDraft.addedMinute,
+      profileDraft.addedMeridiem,
+    );
     setProfileDraft((prev) => {
       const alreadyQueued = prev.queuedPlatforms.some(
         (item) => item.platform === currentPlatform && item.addedDate === currentDate,
@@ -598,7 +645,7 @@ export function AccountsView({
         ...prev,
         queuedPlatforms: [
           ...prev.queuedPlatforms,
-          { platform: currentPlatform, addedDate: currentDate },
+          { platform: currentPlatform, addedDate: currentDate, addedTime: currentTime },
         ],
         addedDate: todayDateInput(),
       };
@@ -617,14 +664,34 @@ export function AccountsView({
 
   async function handleProfileSubmit(event: FormEvent) {
     event.preventDefault();
+    let hasError = false;
     if (!profileDraft.name.trim()) {
       setNameError("Please enter an account name.");
-      return;
+      hasError = true;
     }
     if (dateFormatError) {
+      hasError = true;
+    }
+    if (!profileDraft.addedHour || !profileDraft.addedMinute || !profileDraft.addedMeridiem) {
+      setTimeError("Please select a time (hour, minute, and AM/PM).");
+      hasError = true;
+    }
+    if (hasError) {
       return;
     }
+    const resolvedMeridiem = profileDraft.addedMeridiem as Meridiem;
+    const currentTimeNote = formatTimeNote({
+      hour: profileDraft.addedHour,
+      minute: profileDraft.addedMinute,
+      meridiem: resolvedMeridiem,
+    });
+    const currentTimeLabel = formatTwelveHourTime(
+      profileDraft.addedHour,
+      profileDraft.addedMinute,
+      resolvedMeridiem,
+    );
     setNameError(null);
+    setTimeError(null);
     setBusy(true);
     setFormError(null);
     const currentPlatform =
@@ -640,7 +707,7 @@ export function AccountsView({
           name: profileDraft.name,
           provider: currentPlatform,
           category: currentDate,
-          notes: "",
+          notes: currentTimeNote,
           icon: profileDraft.icon || pickRandomIconId(),
         });
         for (const extra of profileDraft.queuedPlatforms) {
@@ -649,7 +716,7 @@ export function AccountsView({
             name: profileDraft.name,
             provider: extra.platform,
             category: extra.addedDate,
-            notes: "",
+            notes: extra.addedTime ? `Time: ${extra.addedTime}` : currentTimeNote,
             icon: pickRandomIconId(),
           });
         }
@@ -659,7 +726,11 @@ export function AccountsView({
           (item) => item.platform === currentPlatform && item.addedDate === currentDate,
         );
         if (!hasCurrent && currentPlatform) {
-          toCreate.push({ platform: currentPlatform, addedDate: currentDate });
+          toCreate.push({
+            platform: currentPlatform,
+            addedDate: currentDate,
+            addedTime: currentTimeLabel,
+          });
         }
         for (const item of toCreate) {
           await onSaveProfile({
@@ -667,7 +738,7 @@ export function AccountsView({
             name: profileDraft.name,
             provider: item.platform,
             category: item.addedDate,
-            notes: "",
+            notes: item.addedTime ? `Time: ${item.addedTime}` : currentTimeNote,
             icon: pickRandomIconId(),
           });
         }
@@ -742,21 +813,25 @@ export function AccountsView({
     <div className="accounts-view">
       <header className="view-header">
         <div>
-          <h1 className="view-title">Profiles</h1>
+          <h1 className="view-title">Accounts</h1>
           <p className="view-subtitle">
-            Manage personal profiles, track remaining credits, and log renewals.
+            Manage personal accounts, track remaining credits, and log renewals.
           </p>
         </div>
         <div className="view-actions">
-          <label className="accounts-search" aria-label="Filter profiles or credit entries">
+          <div className="accounts-search">
             <SearchIcon className="accounts-search-icon" width={15} height={15} />
             <input
               ref={searchInputRef}
               type="search"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filter profiles…"
-              aria-label="Filter profiles or credit entries"
+              onChange={(e) => {
+                const next = e.target.value;
+                setSearchQuery(next);
+                onSearchChange?.(next);
+              }}
+              placeholder="Filter accounts…"
+              aria-label="Filter accounts or credit entries"
             />
             {searchQuery ? (
               <button
@@ -764,6 +839,7 @@ export function AccountsView({
                 className="accounts-search-clear"
                 onClick={() => {
                   setSearchQuery("");
+                  onSearchChange?.("");
                   searchInputRef.current?.focus();
                 }}
                 aria-label="Clear filter"
@@ -775,15 +851,15 @@ export function AccountsView({
                 Ctrl+K
               </kbd>
             )}
-          </label>
+          </div>
           <button type="button" className="btn-secondary" onClick={openNewProfile}>
-            + New Profile
+            + Add Account
           </button>
         </div>
       </header>
 
       <div className="toolbar-row">
-        <div className="filter-group" role="tablist" aria-label="Profile renewal filter">
+        <div className="filter-group" role="tablist" aria-label="Account renewal filter">
           {(["all", "pending", "renewed"] as const).map((tab) => {
             const isSelected =
               tab === "pending"
@@ -803,39 +879,32 @@ export function AccountsView({
             );
           })}
         </div>
-        <button
-          type="button"
-          className={`inline-action-btn${testStatesEnabled ? " is-active-toggle" : ""}`}
-          onClick={() => setTestStatesEnabled((prev) => !prev)}
-        >
-          {testStatesEnabled ? "Test States: On" : "Test States: Off"}
-        </button>
       </div>
 
       {profiles.length === 0 ? (
-        <section className="profiles-empty-state" aria-label="No profiles">
+        <section className="profiles-empty-state" aria-label="No accounts">
           <div className="profiles-empty-icon" aria-hidden="true">
             <ProfilesIcon width={24} height={24} />
           </div>
-          <h2>No profiles yet</h2>
+          <h2>No accounts yet</h2>
           <p>
-            Click Add Profile to create your first profile and start tracking platform credits and
+            Click Add Account to create your first account and start tracking platform credits and
             renewals.
           </p>
           <button type="button" className="btn-primary" onClick={openNewProfile}>
-            + Add Profile
+            + Add Account
           </button>
         </section>
       ) : groupedProfiles.length === 0 ? (
-        <section className="profiles-empty-state" aria-label="No matching profiles">
+        <section className="profiles-empty-state" aria-label="No matching accounts">
           <div className="profiles-empty-icon" aria-hidden="true">
             <SearchIcon width={22} height={22} />
           </div>
-          <h2>No matching profiles</h2>
+          <h2>No matching accounts</h2>
           <p>
             {searchQuery.trim()
-              ? `No profiles matched "${searchQuery.trim()}" in this view.`
-              : "No profiles match the selected filter."}
+              ? `No accounts matched "${searchQuery.trim()}" in this view.`
+              : "No accounts match the selected filter."}
           </p>
           <div className="profiles-empty-actions">
             <button
@@ -849,15 +918,15 @@ export function AccountsView({
               Clear Filters
             </button>
             <button type="button" className="btn-primary" onClick={openNewProfile}>
-              + Add Profile
+              + Add Account
             </button>
           </div>
         </section>
       ) : (
         <div className="accounts-stack">
-          <section className="accounts-cards-section" aria-label="Profiles">
+          <section className="accounts-cards-section" aria-label="Accounts">
             <div className="panel-heading">
-              <h2>Profiles ({groupedProfiles.length})</h2>
+              <h2>Accounts ({groupedProfiles.length})</h2>
             </div>
 
             <div className="account-cards-grid">
@@ -1113,17 +1182,231 @@ export function AccountsView({
         <div className="modal-backdrop" role="presentation" onClick={() => setProfileModalOpen(false)}>
           <div
             ref={modalSheetRef}
-            className="modal-sheet"
+            className="modal-sheet modal-sheet--account"
             role="dialog"
             aria-modal="true"
             aria-labelledby="profile-modal-title"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 id="profile-modal-title">
-              {profileDraft.id ? "Edit Profile" : "New Profile"}
-            </h2>
-            {formError ? <p className="form-error">{formError}</p> : null}
-            <form className="modal-form" noValidate onSubmit={handleProfileSubmit}>
+            {calendarOpen ? (
+              <div className="modal-calendar-view" role="region" aria-label="Choose date">
+                <div className="modal-calendar-topbar">
+                  <button
+                    type="button"
+                    className="add-platform-pill-btn is-secondary-pill"
+                    onClick={() => {
+                      setMonthMenuOpen(false);
+                      setYearMenuOpen(false);
+                      setCalendarOpen(false);
+                    }}
+                  >
+                    ← Back
+                  </button>
+                  <h2 id="profile-modal-title" className="modal-calendar-title">
+                    Select Date
+                  </h2>
+                  <span className="day-badge modal-calendar-day-pill">
+                    {formatDayName(profileDraft.addedDate) || "Today"}
+                  </span>
+                </div>
+
+                <div className="themed-calendar-popover modal-calendar-body">
+                  <div className="themed-calendar-header">
+                    <button
+                      type="button"
+                      className="themed-calendar-nav"
+                      aria-label="Previous month"
+                      onClick={() =>
+                        setCalendarMonth((prev) =>
+                          prev.month === 0
+                            ? { year: prev.year - 1, month: 11 }
+                            : { year: prev.year, month: prev.month - 1 },
+                        )
+                      }
+                    >
+                      ‹
+                    </button>
+
+                    <div className="themed-calendar-selectors">
+                      <div className="themed-calendar-dropdown-wrap">
+                        <button
+                          type="button"
+                          className={`themed-calendar-select-btn${monthMenuOpen ? " is-open" : ""}`}
+                          aria-haspopup="listbox"
+                          aria-expanded={monthMenuOpen}
+                          onClick={() => {
+                            setYearMenuOpen(false);
+                            setMonthMenuOpen((prev) => !prev);
+                          }}
+                        >
+                          <span>
+                            {new Date(2026, calendarMonth.month, 1).toLocaleDateString(
+                              undefined,
+                              { month: "short" },
+                            )}
+                          </span>
+                          <span className="themed-select-caret" aria-hidden="true">
+                            ▾
+                          </span>
+                        </button>
+                        {monthMenuOpen ? (
+                          <ul
+                            className="themed-calendar-dropdown-menu"
+                            role="listbox"
+                            aria-label="Select month"
+                          >
+                            {Array.from({ length: 12 }, (_, m) => {
+                              const isSelected = calendarMonth.month === m;
+                              return (
+                                <li key={m} role="option" aria-selected={isSelected}>
+                                  <button
+                                    type="button"
+                                    className={`themed-calendar-dropdown-item${
+                                      isSelected ? " is-selected" : ""
+                                    }`}
+                                    onClick={() => {
+                                      setCalendarMonth((prev) => ({ ...prev, month: m }));
+                                      setMonthMenuOpen(false);
+                                    }}
+                                  >
+                                    {new Date(2026, m, 1).toLocaleDateString(undefined, {
+                                      month: "long",
+                                    })}
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        ) : null}
+                      </div>
+
+                      <div className="themed-calendar-dropdown-wrap">
+                        <button
+                          type="button"
+                          className={`themed-calendar-select-btn${yearMenuOpen ? " is-open" : ""}`}
+                          aria-haspopup="listbox"
+                          aria-expanded={yearMenuOpen}
+                          onClick={() => {
+                            setMonthMenuOpen(false);
+                            setYearMenuOpen((prev) => !prev);
+                          }}
+                        >
+                          <span>{calendarMonth.year}</span>
+                          <span className="themed-select-caret" aria-hidden="true">
+                            ▾
+                          </span>
+                        </button>
+                        {yearMenuOpen ? (
+                          <ul
+                            className="themed-calendar-dropdown-menu is-year-menu"
+                            role="listbox"
+                            aria-label="Select year"
+                          >
+                            {Array.from({ length: 11 }, (_, idx) => {
+                              const yr = new Date().getFullYear() - 5 + idx;
+                              const isSelected = calendarMonth.year === yr;
+                              return (
+                                <li key={yr} role="option" aria-selected={isSelected}>
+                                  <button
+                                    type="button"
+                                    className={`themed-calendar-dropdown-item${
+                                      isSelected ? " is-selected" : ""
+                                    }`}
+                                    onClick={() => {
+                                      setCalendarMonth((prev) => ({ ...prev, year: yr }));
+                                      setYearMenuOpen(false);
+                                    }}
+                                  >
+                                    {yr}
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="themed-calendar-nav"
+                      aria-label="Next month"
+                      onClick={() =>
+                        setCalendarMonth((prev) =>
+                          prev.month === 11
+                            ? { year: prev.year + 1, month: 0 }
+                            : { year: prev.year, month: prev.month + 1 },
+                        )
+                      }
+                    >
+                      ›
+                    </button>
+                  </div>
+
+                  <div className="themed-calendar-weekdays" aria-hidden="true">
+                    <span>Su</span>
+                    <span>Mo</span>
+                    <span>Tu</span>
+                    <span>We</span>
+                    <span>Th</span>
+                    <span>Fr</span>
+                    <span>Sa</span>
+                  </div>
+
+                  <div className="themed-calendar-grid">
+                    {buildCalendarCells(calendarMonth.year, calendarMonth.month).map((cell) => {
+                      const isSelected = profileDraft.addedDate === cell.dateStr;
+                      const isToday = todayDateInput() === cell.dateStr;
+                      return (
+                        <button
+                          key={cell.dateStr}
+                          type="button"
+                          className={`themed-calendar-day${isSelected ? " is-selected" : ""}${
+                            isToday ? " is-today" : ""
+                          }${cell.outside ? " is-outside" : ""}`}
+                          onClick={() => {
+                            setProfileDraft({ ...profileDraft, addedDate: cell.dateStr });
+                            setDateText(formatIsoToDmy(cell.dateStr));
+                            setDateFormatError(null);
+                            setMonthMenuOpen(false);
+                            setYearMenuOpen(false);
+                            setCalendarOpen(false);
+                          }}
+                        >
+                          {cell.day}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="themed-calendar-footer">
+                    <button
+                      type="button"
+                      className="add-platform-pill-btn is-secondary-pill"
+                      onClick={() => {
+                        const today = todayDateInput();
+                        const now = new Date();
+                        setCalendarMonth({ year: now.getFullYear(), month: now.getMonth() });
+                        setProfileDraft({ ...profileDraft, addedDate: today });
+                        setDateText(formatIsoToDmy(today));
+                        setDateFormatError(null);
+                        setMonthMenuOpen(false);
+                        setYearMenuOpen(false);
+                        setCalendarOpen(false);
+                      }}
+                    >
+                      Today
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <>
+                <h2 id="profile-modal-title">
+                  {profileDraft.id ? "Edit Account" : "Add Account"}
+                </h2>
+                {formError ? <p className="form-error">{formError}</p> : null}
+                <form className="modal-form" noValidate onSubmit={handleProfileSubmit}>
               <label>
                 <span>Account Name</span>
                 <input
@@ -1189,6 +1472,8 @@ export function AccountsView({
                       aria-expanded={platformMenuOpen}
                       onClick={() => {
                         setCalendarOpen(false);
+                        setHourMenuOpen(false);
+                        setMinuteMenuOpen(false);
                         setPlatformMenuOpen((prev) => !prev);
                       }}
                     >
@@ -1259,6 +1544,8 @@ export function AccountsView({
                         setPlatformMenuOpen(false);
                         setMonthMenuOpen(false);
                         setYearMenuOpen(false);
+                        setHourMenuOpen(false);
+                        setMinuteMenuOpen(false);
                         setCalendarOpen((prev) => !prev);
                       }}
                     >
@@ -1271,207 +1558,152 @@ export function AccountsView({
                 </div>
                 {dateFormatError ? (
                   <span className="date-format-error">{dateFormatError}</span>
-                ) : (
-                  <span className="date-format-hint">
-                    Type date manually (DD.MM.YYYY) or pick from the calendar
-                  </span>
-                )}
-
-                {calendarOpen ? (
-                  <div
-                    className="themed-calendar-popover"
-                    role="dialog"
-                    aria-label="Choose date"
-                  >
-                    <div className="themed-calendar-header">
-                      <button
-                        type="button"
-                        className="themed-calendar-nav"
-                        aria-label="Previous month"
-                        onClick={() =>
-                          setCalendarMonth((prev) =>
-                            prev.month === 0
-                              ? { year: prev.year - 1, month: 11 }
-                              : { year: prev.year, month: prev.month - 1 },
-                          )
-                        }
-                      >
-                        ‹
-                      </button>
-
-                      <div className="themed-calendar-selectors">
-                        <div className="themed-calendar-dropdown-wrap">
-                          <button
-                            type="button"
-                            className={`themed-calendar-select-btn${monthMenuOpen ? " is-open" : ""}`}
-                            aria-haspopup="listbox"
-                            aria-expanded={monthMenuOpen}
-                            onClick={() => {
-                              setYearMenuOpen(false);
-                              setMonthMenuOpen((prev) => !prev);
-                            }}
-                          >
-                            <span>
-                              {new Date(2026, calendarMonth.month, 1).toLocaleDateString(
-                                undefined,
-                                { month: "short" },
-                              )}
-                            </span>
-                            <span className="themed-select-caret" aria-hidden="true">
-                              ▾
-                            </span>
-                          </button>
-                          {monthMenuOpen ? (
-                            <ul
-                              className="themed-calendar-dropdown-menu"
-                              role="listbox"
-                              aria-label="Select month"
-                            >
-                              {Array.from({ length: 12 }, (_, m) => {
-                                const isSelected = calendarMonth.month === m;
-                                return (
-                                  <li key={m} role="option" aria-selected={isSelected}>
-                                    <button
-                                      type="button"
-                                      className={`themed-calendar-dropdown-item${
-                                        isSelected ? " is-selected" : ""
-                                      }`}
-                                      onClick={() => {
-                                        setCalendarMonth((prev) => ({ ...prev, month: m }));
-                                        setMonthMenuOpen(false);
-                                      }}
-                                    >
-                                      {new Date(2026, m, 1).toLocaleDateString(undefined, {
-                                        month: "long",
-                                      })}
-                                    </button>
-                                  </li>
-                                );
-                              })}
-                            </ul>
-                          ) : null}
-                        </div>
-
-                        <div className="themed-calendar-dropdown-wrap">
-                          <button
-                            type="button"
-                            className={`themed-calendar-select-btn${yearMenuOpen ? " is-open" : ""}`}
-                            aria-haspopup="listbox"
-                            aria-expanded={yearMenuOpen}
-                            onClick={() => {
-                              setMonthMenuOpen(false);
-                              setYearMenuOpen((prev) => !prev);
-                            }}
-                          >
-                            <span>{calendarMonth.year}</span>
-                            <span className="themed-select-caret" aria-hidden="true">
-                              ▾
-                            </span>
-                          </button>
-                          {yearMenuOpen ? (
-                            <ul
-                              className="themed-calendar-dropdown-menu is-year-menu"
-                              role="listbox"
-                              aria-label="Select year"
-                            >
-                              {Array.from({ length: 11 }, (_, idx) => {
-                                const yr = new Date().getFullYear() - 5 + idx;
-                                const isSelected = calendarMonth.year === yr;
-                                return (
-                                  <li key={yr} role="option" aria-selected={isSelected}>
-                                    <button
-                                      type="button"
-                                      className={`themed-calendar-dropdown-item${
-                                        isSelected ? " is-selected" : ""
-                                      }`}
-                                      onClick={() => {
-                                        setCalendarMonth((prev) => ({ ...prev, year: yr }));
-                                        setYearMenuOpen(false);
-                                      }}
-                                    >
-                                      {yr}
-                                    </button>
-                                  </li>
-                                );
-                              })}
-                            </ul>
-                          ) : null}
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        className="themed-calendar-nav"
-                        aria-label="Next month"
-                        onClick={() =>
-                          setCalendarMonth((prev) =>
-                            prev.month === 11
-                              ? { year: prev.year + 1, month: 0 }
-                              : { year: prev.year, month: prev.month + 1 },
-                          )
-                        }
-                      >
-                        ›
-                      </button>
-                    </div>
-
-                    <div className="themed-calendar-weekdays" aria-hidden="true">
-                      <span>Su</span>
-                      <span>Mo</span>
-                      <span>Tu</span>
-                      <span>We</span>
-                      <span>Th</span>
-                      <span>Fr</span>
-                      <span>Sa</span>
-                    </div>
-
-                    <div className="themed-calendar-grid">
-                      {buildCalendarCells(calendarMonth.year, calendarMonth.month).map((cell) => {
-                        const isSelected = profileDraft.addedDate === cell.dateStr;
-                        const isToday = todayDateInput() === cell.dateStr;
-                        return (
-                          <button
-                            key={cell.dateStr}
-                            type="button"
-                            className={`themed-calendar-day${isSelected ? " is-selected" : ""}${
-                              isToday ? " is-today" : ""
-                            }${cell.outside ? " is-outside" : ""}`}
-                            onClick={() => {
-                              setProfileDraft({ ...profileDraft, addedDate: cell.dateStr });
-                              setDateText(formatIsoToDmy(cell.dateStr));
-                              setDateFormatError(null);
-                              setMonthMenuOpen(false);
-                              setYearMenuOpen(false);
-                              setCalendarOpen(false);
-                            }}
-                          >
-                            {cell.day}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <div className="themed-calendar-footer">
-                      <button
-                        type="button"
-                        className="add-platform-pill-btn is-secondary-pill"
-                        onClick={() => {
-                          const today = todayDateInput();
-                          const now = new Date();
-                          setCalendarMonth({ year: now.getFullYear(), month: now.getMonth() });
-                          setProfileDraft({ ...profileDraft, addedDate: today });
-                          setDateText(formatIsoToDmy(today));
-                          setDateFormatError(null);
-                          setMonthMenuOpen(false);
-                          setYearMenuOpen(false);
-                          setCalendarOpen(false);
-                        }}
-                      >
-                        Today
-                      </button>
-                    </div>
-                  </div>
                 ) : null}
+              </div>
+
+              <div className="platform-field-group">
+                <div className="platform-field-header">
+                  <span>
+                    Time Added{" "}
+                    <span className="required-asterisk" aria-hidden="true">
+                      *
+                    </span>
+                  </span>
+                </div>
+                <div className="time-picker-row">
+                  <div className="themed-select-wrap time-select-wrap">
+                    <button
+                      type="button"
+                      className={`themed-select-trigger${hourMenuOpen ? " is-open" : ""}${
+                        !profileDraft.addedHour ? " is-placeholder" : ""
+                      }${timeError && !profileDraft.addedHour ? " is-invalid" : ""}`}
+                      aria-haspopup="listbox"
+                      aria-expanded={hourMenuOpen}
+                      aria-label="Select hour"
+                      onClick={() => {
+                        setPlatformMenuOpen(false);
+                        setCalendarOpen(false);
+                        setMinuteMenuOpen(false);
+                        setHourMenuOpen((prev) => !prev);
+                      }}
+                    >
+                      <span>{profileDraft.addedHour || "HH"}</span>
+                      <span className="themed-select-caret" aria-hidden="true">
+                        ▾
+                      </span>
+                    </button>
+                    {hourMenuOpen ? (
+                      <ul
+                        className="themed-select-menu time-select-menu"
+                        role="listbox"
+                        aria-label="Hour"
+                      >
+                        {HOURS_12.map((hour) => {
+                          const isSelected = profileDraft.addedHour === hour;
+                          return (
+                            <li key={hour} role="option" aria-selected={isSelected}>
+                              <button
+                                type="button"
+                                className={`themed-select-option${isSelected ? " is-selected" : ""}`}
+                                onClick={() => {
+                                  setProfileDraft((prev) => ({ ...prev, addedHour: hour }));
+                                  setTimeError(null);
+                                  setHourMenuOpen(false);
+                                }}
+                              >
+                                <span>{hour}</span>
+                                {isSelected ? <span className="option-check">✓</span> : null}
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : null}
+                  </div>
+
+                  <span className="time-colon" aria-hidden="true">
+                    :
+                  </span>
+
+                  <div className="themed-select-wrap time-select-wrap">
+                    <button
+                      type="button"
+                      className={`themed-select-trigger${minuteMenuOpen ? " is-open" : ""}${
+                        !profileDraft.addedMinute ? " is-placeholder" : ""
+                      }${timeError && !profileDraft.addedMinute ? " is-invalid" : ""}`}
+                      aria-haspopup="listbox"
+                      aria-expanded={minuteMenuOpen}
+                      aria-label="Select minute"
+                      onClick={() => {
+                        setPlatformMenuOpen(false);
+                        setCalendarOpen(false);
+                        setHourMenuOpen(false);
+                        setMinuteMenuOpen((prev) => !prev);
+                      }}
+                    >
+                      <span>{profileDraft.addedMinute || "MM"}</span>
+                      <span className="themed-select-caret" aria-hidden="true">
+                        ▾
+                      </span>
+                    </button>
+                    {minuteMenuOpen ? (
+                      <ul
+                        className="themed-select-menu time-select-menu"
+                        role="listbox"
+                        aria-label="Minute"
+                      >
+                        {MINUTES_60.map((minute) => {
+                          const isSelected = profileDraft.addedMinute === minute;
+                          return (
+                            <li key={minute} role="option" aria-selected={isSelected}>
+                              <button
+                                type="button"
+                                className={`themed-select-option${isSelected ? " is-selected" : ""}`}
+                                onClick={() => {
+                                  setProfileDraft((prev) => ({ ...prev, addedMinute: minute }));
+                                  setTimeError(null);
+                                  setMinuteMenuOpen(false);
+                                }}
+                              >
+                                <span>{minute}</span>
+                                {isSelected ? <span className="option-check">✓</span> : null}
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : null}
+                  </div>
+
+                  <div
+                    className={`meridiem-toggle-group${
+                      timeError && !profileDraft.addedMeridiem ? " is-invalid" : ""
+                    }`}
+                    role="group"
+                    aria-label="AM or PM"
+                  >
+                    {(["AM", "PM"] as const).map((period) => {
+                      const active = profileDraft.addedMeridiem === period;
+                      return (
+                        <button
+                          key={period}
+                          type="button"
+                          className={`meridiem-btn${active ? " is-active" : ""}`}
+                          aria-pressed={active}
+                          onClick={() => {
+                            setProfileDraft((prev) => ({ ...prev, addedMeridiem: period }));
+                            setTimeError(null);
+                            setHourMenuOpen(false);
+                            setMinuteMenuOpen(false);
+                          }}
+                        >
+                          {period}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                {timeError ? <span className="date-format-error">{timeError}</span> : null}
               </div>
 
               {profileDraft.queuedPlatforms.length > 0 ? (
@@ -1484,7 +1716,10 @@ export function AccountsView({
                       <li key={`${item.platform}-${item.addedDate}`} className="queued-platform-item">
                         <span className="queued-platform-info">
                           <strong>{item.platform}</strong>
-                          <span>{formatAddedDateLabel(item.addedDate)}</span>
+                          <span>
+                            {formatAddedDateLabel(item.addedDate)}
+                            {item.addedTime ? ` • ${item.addedTime}` : ""}
+                          </span>
                         </span>
                         <button
                           type="button"
@@ -1508,10 +1743,12 @@ export function AccountsView({
                   Cancel
                 </button>
                 <button type="submit" className="btn-primary" disabled={busy}>
-                  {busy ? "Saving..." : "Save Profile"}
+                  {busy ? "Saving..." : "Save Account"}
                 </button>
               </div>
             </form>
+              </>
+            )}
           </div>
         </div>
       ) : null}
@@ -1531,7 +1768,7 @@ export function AccountsView({
             {formError ? <p className="form-error">{formError}</p> : null}
             <form className="modal-form" onSubmit={handleEntrySubmit}>
               <label>
-                <span>Profile</span>
+                <span>Account</span>
                 <select
                   value={entryDraft.profile_id}
                   onChange={(e) =>
@@ -1753,7 +1990,7 @@ export function AccountsView({
                   }
                 }}
               >
-                {deleteBusy ? "Deleting..." : "Delete Profile"}
+                {deleteBusy ? "Deleting..." : "Delete Account"}
               </button>
             </div>
           </div>
