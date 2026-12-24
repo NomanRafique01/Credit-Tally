@@ -7,7 +7,7 @@ describe("Credit Tally foundation metadata", () => {
     expect(TALLY_APP_NAME).toBe("Credit Tally");
     expect(TALLY_NAVIGATION).toEqual([
       "Dashboard",
-      "Profiles",
+      "Accounts",
       "Notifications",
       "Calendar",
       "Settings",
