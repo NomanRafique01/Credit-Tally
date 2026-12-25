@@ -1,9 +1,5 @@
 export type NotificationToneId =
-  | "crystal-chime"
-  | "soft-marimba"
-  | "glass-pulse"
-  | "nordic-bell"
-  | "tactile-pop";
+  "crystal-chime" | "soft-marimba" | "glass-pulse" | "nordic-bell" | "tactile-pop";
 
 export interface NotificationToneOption {
   id: NotificationToneId;
@@ -98,10 +94,7 @@ function getAudioContext(): AudioContext | null {
 }
 
 export function isValidNotificationToneId(value: unknown): value is NotificationToneId {
-  return (
-    typeof value === "string" &&
-    NOTIFICATION_TONES.some((tone) => tone.id === value)
-  );
+  return typeof value === "string" && NOTIFICATION_TONES.some((tone) => tone.id === value);
 }
 
 export function loadSelectedTone(): NotificationToneId {
@@ -144,18 +137,7 @@ export function saveNotificationSoundEnabled(enabled: boolean): void {
   }
 }
 
-/**
- * Synthesizes and plays one of the 5 lightweight Web Audio notification tones.
- * Returns true if audio playback was scheduled, false if Web Audio is unavailable.
- */
-export function playNotificationTone(toneId: NotificationToneId = loadSelectedTone()): boolean {
-  const ctx = getAudioContext();
-  if (!ctx) return false;
-
-  if (ctx.state === "suspended") {
-    void ctx.resume().catch(() => undefined);
-  }
-
+function scheduleToneNotes(ctx: AudioContext, toneId: NotificationToneId): void {
   const recipe = TONE_RECIPES[toneId] ?? TONE_RECIPES[DEFAULT_NOTIFICATION_TONE];
   const now = ctx.currentTime;
 
@@ -178,6 +160,24 @@ export function playNotificationTone(toneId: NotificationToneId = loadSelectedTo
     osc.start(startAt);
     osc.stop(endAt + 0.02);
   }
+}
 
+/**
+ * Synthesizes and plays one of the 5 lightweight Web Audio notification tones.
+ * Returns true if audio playback was scheduled, false if Web Audio is unavailable.
+ */
+export function playNotificationTone(toneId: NotificationToneId = loadSelectedTone()): boolean {
+  const ctx = getAudioContext();
+  if (!ctx) return false;
+
+  if (ctx.state === "suspended") {
+    void ctx
+      .resume()
+      .then(() => scheduleToneNotes(ctx, toneId))
+      .catch(() => undefined);
+    return true;
+  }
+
+  scheduleToneNotes(ctx, toneId);
   return true;
 }

@@ -668,7 +668,9 @@ button:focus-visible {
   background: transparent;
   text-align: left;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
 }
 
 .platform-breakdown-row:hover {
@@ -942,7 +944,7 @@ button:focus-visible {
 }
 
 .asr-dot-pending {
-  background: #d97706;
+  background: #527299;
 }
 
 .asr-dot-renewed {
@@ -1497,6 +1499,11 @@ h2 {
   justify-content: flex-end;
   background: var(--color-bg);
   user-select: none;
+}
+
+.window-drag-region {
+  flex: 1;
+  height: 100%;
   -webkit-app-region: drag;
 }
 
@@ -1504,6 +1511,7 @@ h2 {
   display: flex;
   height: 100%;
   align-items: stretch;
+  flex-shrink: 0;
   -webkit-app-region: no-drag;
 }
 
@@ -1518,7 +1526,10 @@ h2 {
   background: transparent;
   color: var(--color-text-secondary);
   cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease;
+  -webkit-app-region: no-drag;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
 }
 
 .window-control-btn:hover {
@@ -1646,7 +1657,9 @@ h2 {
   border: 1px solid var(--color-border-strong);
   border-radius: 10px;
   background: var(--color-surface);
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
 }
 
 .accounts-search:hover {
@@ -2029,7 +2042,9 @@ h2 {
   color: var(--color-text-primary);
   background: var(--color-surface);
   font: inherit;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
 }
 
 .modal-form input:focus,
@@ -2134,7 +2149,9 @@ h2 {
   background: var(--color-surface);
   color: var(--color-text-primary);
   cursor: pointer;
-  transition: border-color 140ms ease, background-color 140ms ease;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
 }
 
 .calendar-nav-btn:hover {
@@ -2241,7 +2258,10 @@ h2 {
   font: inherit;
   color: inherit;
   cursor: pointer;
-  transition: border-color 140ms ease, background-color 140ms ease, transform 120ms ease;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    transform 120ms ease;
 }
 
 .calendar-cell:hover {
@@ -2692,12 +2712,15 @@ h2 {
   border-radius: 14px;
   background: var(--color-surface);
   box-shadow: 0 2px 10px rgba(17, 24, 39, 0.04);
-  transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    transform 140ms ease;
 }
 
 .account-card:hover {
   border-color: var(--color-border-strong);
-  box-shadow: 0 8px 22px rgba(15, 118, 110, 0.1);
+  box-shadow: 0 8px 22px rgba(0, 33, 71, 0.12);
   transform: translateY(-1px);
 }
 
@@ -2754,7 +2777,10 @@ h2 {
   font-weight: 600;
   line-height: 1;
   cursor: pointer;
-  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+  transition:
+    border-color 140ms ease,
+    color 140ms ease,
+    background-color 140ms ease;
 }
 
 .account-card-edit-btn:hover {
@@ -2777,7 +2803,10 @@ h2 {
   font-weight: 600;
   line-height: 1;
   cursor: pointer;
-  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+  transition:
+    border-color 140ms ease,
+    color 140ms ease,
+    background-color 140ms ease;
 }
 
 .account-card-delete-btn:hover {
@@ -2833,51 +2862,51 @@ h2 {
 }
 
 .tone-crimson {
-  --tone-fg: #b81d2e;
-  --tone-bg: #fcecee;
-  --tone-border: #f4c7cc;
+  --tone-fg: #002147;
+  --tone-bg: #e6edf5;
+  --tone-border: #b8cbe0;
 }
 
 .tone-amber {
-  --tone-fg: #b55309;
-  --tone-bg: #fdf2e6;
-  --tone-border: #f5d4b0;
+  --tone-fg: #0a3d7a;
+  --tone-bg: #eaf0f8;
+  --tone-border: #bfd0e4;
 }
 
 .tone-forest {
-  --tone-fg: #1b7044;
-  --tone-bg: #ebf7f0;
-  --tone-border: #c1e6d0;
+  --tone-fg: #1b5599;
+  --tone-bg: #eef4fa;
+  --tone-border: #c5d6ea;
 }
 
 .tone-plum {
-  --tone-fg: #7a2259;
-  --tone-bg: #f9edf4;
-  --tone-border: #e8c4da;
+  --tone-fg: #002d62;
+  --tone-bg: #e8eff7;
+  --tone-border: #bccde2;
 }
 
 .tone-bronze {
-  --tone-fg: #8c5a18;
-  --tone-bg: #f8f1e4;
-  --tone-border: #e7d3b3;
+  --tone-fg: #2c5282;
+  --tone-bg: #edf2f8;
+  --tone-border: #c4d3e6;
 }
 
 .tone-teal {
-  --tone-fg: #146c6e;
-  --tone-bg: #eaf6f6;
-  --tone-border: #bee3e4;
+  --tone-fg: #144985;
+  --tone-bg: #ebf1f8;
+  --tone-border: #c1d1e5;
 }
 
 .tone-berry {
-  --tone-fg: #9c1f4d;
-  --tone-bg: #fcecf2;
-  --tone-border: #f2c4d5;
+  --tone-fg: #001b3a;
+  --tone-bg: #e4ebf4;
+  --tone-border: #b3c6dd;
 }
 
 .tone-slate {
-  --tone-fg: #473c42;
-  --tone-bg: #f3eff1;
-  --tone-border: #dcd2d7;
+  --tone-fg: #334b68;
+  --tone-bg: #f0f4f9;
+  --tone-border: #cbd6e4;
 }
 
 .account-card-identity {
@@ -2943,7 +2972,9 @@ h2 {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
-  transition: grid-template-rows 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+  transition:
+    grid-template-rows 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease;
 }
 
 .account-renewal-drawer.is-open {
@@ -3307,7 +3338,10 @@ h2 {
   color: var(--color-primary-text);
   background: var(--color-kpi-blue-bg);
   cursor: pointer;
-  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    color 140ms ease;
 }
 
 .add-platform-pill-btn:hover {
@@ -3344,7 +3378,9 @@ h2 {
   border: 1px solid var(--color-border);
   border-radius: 10px;
   background: var(--color-surface);
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
 }
 
 .themed-date-input-wrap:focus-within {
@@ -3474,7 +3510,9 @@ h2 {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: border-color 140ms ease, background-color 140ms ease;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
 }
 
 .themed-calendar-select-btn:hover,
@@ -3771,7 +3809,9 @@ h2 {
   font-size: var(--font-size-sm);
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
 }
 
 .meridiem-btn:hover {
@@ -3862,7 +3902,10 @@ h2 {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
 }
 
 .clear-history-btn:hover:not(:disabled) {
@@ -3901,7 +3944,7 @@ h2 {
   height: 34px;
   flex-shrink: 0;
   border-radius: 8px;
-  background: rgba(15, 118, 110, 0.1);
+  background: rgba(0, 33, 71, 0.08);
   color: var(--color-primary);
 }
 
@@ -3932,7 +3975,7 @@ h2 {
   height: 48px;
   margin-bottom: 14px;
   border-radius: 12px;
-  background: rgba(15, 118, 110, 0.1);
+  background: rgba(0, 33, 71, 0.08);
   color: var(--color-primary);
 }
 
@@ -4012,7 +4055,10 @@ h2 {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    opacity 140ms ease;
 }
 
 .btn-danger:hover:not(:disabled) {
@@ -4023,6 +4069,35 @@ h2 {
 .btn-danger:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+:root[data-window="toast"],
+html[data-window="toast"],
+html[data-window="toast"] body,
+html[data-window="toast"] #root {
+  color-scheme: dark;
+  background: transparent !important;
+  background-color: transparent !important;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.toast-window-root {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 0;
+  box-sizing: border-box;
+  background: transparent !important;
+}
+
+.toast-window-root .renewal-banner {
+  width: 100%;
+  height: 100%;
+  box-shadow: none;
 }
 
 .renewal-banner-stack {
@@ -4070,7 +4145,7 @@ h2 {
   height: 34px;
   flex-shrink: 0;
   border-radius: 8px;
-  background: rgba(239, 68, 68, 0.14);
+  background: rgba(90, 147, 214, 0.18);
   color: var(--color-rail-mark);
 }
 
@@ -4114,14 +4189,16 @@ h2 {
 
 .renewal-banner-view {
   padding: 5px 10px;
-  border: 1px solid rgba(20, 184, 166, 0.35);
+  border: 1px solid rgba(59, 116, 184, 0.35);
   border-radius: 6px;
-  background: rgba(15, 118, 110, 0.28);
+  background: rgba(0, 33, 71, 0.35);
   color: var(--color-rail-text);
   font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
 }
 
 .renewal-banner-view:hover {
@@ -4139,7 +4216,9 @@ h2 {
   background: transparent;
   color: var(--color-rail-text-muted);
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
 }
 
 .renewal-banner-close:hover {
@@ -4208,7 +4287,10 @@ h2 {
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    color 140ms ease;
 }
 
 .settings-switch.is-on {
@@ -4264,7 +4346,9 @@ h2 {
   border-radius: 12px;
   padding: 8px 10px;
   background: var(--color-bg);
-  transition: border-color 140ms ease, background-color 140ms ease;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
 }
 
 .tone-card:hover {
@@ -4365,4 +4449,113 @@ h2 {
   .settings-switch {
     min-height: 44px;
   }
+}
+
+.about-view {
+  gap: 16px;
+}
+
+.about-hero-panel {
+  display: grid;
+  gap: 16px;
+}
+
+.about-hero-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.about-app-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  flex-shrink: 0;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.about-hero-copy {
+  display: grid;
+  gap: 4px;
+}
+
+.about-title-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.about-title-line h2 {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  color: var(--color-text-primary);
+}
+
+.about-version-pill {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-primary-text);
+  background: var(--color-kpi-blue-bg);
+  border: 1px solid var(--color-kpi-blue-border);
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+
+.about-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.about-meta-item {
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: var(--color-bg);
+}
+
+.about-meta-item dt {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.about-meta-item dd {
+  margin: 4px 0 0;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.about-highlights-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.about-highlight-card {
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--color-bg);
+  display: grid;
+  gap: 6px;
+}
+
+.about-highlight-card h3 {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.about-highlight-card p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--color-text-secondary);
 }

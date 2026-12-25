@@ -1,19 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, StarIcon } from "../components/Icons";
 import { PlatformIcon } from "../components/PlatformIcon";
-import {
-  buildCalendarRenewalEvents,
-  buildMonthGrid,
-  type CalendarRenewalEvent,
-} from "../lib/calendarUtils";
-import { computeRemainingCredit } from "../lib/creditFormatters";
+import { buildCalendarRenewalEvents, buildMonthGrid, type CalendarRenewalEvent } from "../lib/calendarUtils";
 import type { CreditEntry, Profile } from "../lib/ipc";
 import { formatTime12Hr } from "../lib/timeUtils";
 
 type CalendarViewProps = {
   profiles: Profile[];
   entries: CreditEntry[];
-  onResetEntry: (entryId: number) => Promise<CreditEntry>;
+  onResetEntry?: (entryId: number) => Promise<CreditEntry>;
 };
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
@@ -52,12 +47,25 @@ function formatCadenceLabel(entry: CreditEntry | null): string {
   }
 }
 
-export function CalendarView({ profiles, entries, onResetEntry }: CalendarViewProps) {
-  const today = useMemo(() => new Date(), []);
+export function CalendarView({ profiles, entries }: CalendarViewProps) {
+  const [today, setToday] = useState(() => new Date());
   const [cursor, setCursor] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
   const [selectedDay, setSelectedDay] = useState<number>(() => today.getDate());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const now = new Date();
+      setToday((prev) =>
+        prev.getFullYear() === now.getFullYear() &&
+        prev.getMonth() === now.getMonth() &&
+        prev.getDate() === now.getDate()
+          ? prev
+          : now,
+      );
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [openMenu, setOpenMenu] = useState<"month" | "year" | null>(null);
-  const [resettingId, setResettingId] = useState<number | null>(null);
   const selectorRef = useRef<HTMLDivElement>(null);
 
   const year = cursor.getFullYear();
@@ -158,15 +166,6 @@ export function CalendarView({ profiles, entries, onResetEntry }: CalendarViewPr
     setOpenMenu(null);
   }
 
-  async function handleReset(entryId: number) {
-    setResettingId(entryId);
-    try {
-      await onResetEntry(entryId);
-    } finally {
-      setResettingId(null);
-    }
-  }
-
   return (
     <div className="accounts-view calendar-view-root">
       <header className="view-header calendar-toolbar">
@@ -176,9 +175,7 @@ export function CalendarView({ profiles, entries, onResetEntry }: CalendarViewPr
             {monthEvents.length} {monthEvents.length === 1 ? "platform" : "platforms"} renewing in{" "}
             {monthLabel}
             {firstRenewalDayCount > 0
-              ? ` · ${firstRenewalDayCount} first-renewal ${
-                  firstRenewalDayCount === 1 ? "date" : "dates"
-                }`
+              ? ` · ${firstRenewalDayCount} first-renewal ${firstRenewalDayCount === 1 ? "date" : "dates"}`
               : ""}
           </p>
         </div>
@@ -214,9 +211,7 @@ export function CalendarView({ profiles, entries, onResetEntry }: CalendarViewPr
                       type="button"
                       role="option"
                       aria-selected={idx === month}
-                      className={`themed-calendar-dropdown-item${
-                        idx === month ? " is-selected" : ""
-                      }`}
+                      className={`themed-calendar-dropdown-item${idx === month ? " is-selected" : ""}`}
                       onClick={() => jumpToMonth(year, idx)}
                     >
                       {name}
@@ -332,9 +327,7 @@ export function CalendarView({ profiles, entries, onResetEntry }: CalendarViewPr
                     <span className="calendar-day-num">{day}</span>
                     {dayEvents.length > 0 ? (
                       <span
-                        className={`calendar-star-badge${
-                          hasFirstRenewal ? " is-first" : " is-standard"
-                        }`}
+                        className={`calendar-star-badge${hasFirstRenewal ? " is-first" : " is-standard"}`}
                         title={
                           hasFirstRenewal
                             ? "First platform renewal for an account card"
@@ -342,16 +335,14 @@ export function CalendarView({ profiles, entries, onResetEntry }: CalendarViewPr
                         }
                       >
                         <StarIcon width={12} height={12} filled={hasFirstRenewal} />
-                        {dayEvents.length > 1 ? <span>{firstCount > 1 ? firstCount : dayEvents.length}</span> : null}
+                        {dayEvents.length > 1 ? (
+                          <span>{firstCount > 1 ? firstCount : dayEvents.length}</span>
+                        ) : null}
                       </span>
                     ) : null}
                   </div>
 
-                  <div
-                    className={`calendar-cell-events${
-                      dayEvents.length > 2 ? " is-scrollable" : ""
-                    }`}
-                  >
+                  <div className={`calendar-cell-events${dayEvents.length > 2 ? " is-scrollable" : ""}`}>
                     {dayEvents.map((ev) => (
                       <span
                         key={ev.id}
@@ -395,79 +386,46 @@ export function CalendarView({ profiles, entries, onResetEntry }: CalendarViewPr
 
           {selectedDayEvents.length > 0 ? (
             <ul className="calendar-detail-list">
-              {selectedDayEvents.map((ev) => {
-                const creditSummary = ev.entry
-                  ? computeRemainingCredit(ev.entry.total_limit, ev.entry.used_amount)
-                  : null;
-                return (
-                  <li
-                    key={ev.id}
-                    className={`calendar-detail-card health-${ev.health}${
-                      ev.isFirstForProfile ? " is-first" : ""
-                    }`}
-                  >
-                    <div className="calendar-detail-top">
-                      <div className="calendar-detail-identity">
-                        <span className="calendar-detail-icon">
-                          <PlatformIcon platform={ev.platform} width={16} height={16} />
-                        </span>
-                        <div>
-                          <div className="calendar-detail-title">
-                            <strong>{ev.profileName}</strong>
-                            <span className="calendar-detail-platform">{ev.platform}</span>
-                          </div>
-                          <div className="calendar-detail-meta">
-                            {formatResetTime(ev.resetDate)} · {formatCadenceLabel(ev.entry)}
-                          </div>
+              {selectedDayEvents.map((ev) => (
+                <li
+                  key={ev.id}
+                  className={`calendar-detail-card health-${ev.health}${
+                    ev.isFirstForProfile ? " is-first" : ""
+                  }`}
+                >
+                  <div className="calendar-detail-top">
+                    <div className="calendar-detail-identity">
+                      <span className="calendar-detail-icon">
+                        <PlatformIcon platform={ev.platform} width={16} height={16} />
+                      </span>
+                      <div>
+                        <div className="calendar-detail-title">
+                          <strong>{ev.profileName}</strong>
+                          <span className="calendar-detail-platform">{ev.platform}</span>
+                        </div>
+                        <div className="calendar-detail-meta">
+                          {formatResetTime(ev.resetDate)} · {formatCadenceLabel(ev.entry)}
                         </div>
                       </div>
-
-                      {ev.isFirstForProfile ? (
-                        <span className="calendar-first-pill">
-                          <StarIcon width={11} height={11} filled />
-                          <span>First</span>
-                        </span>
-                      ) : null}
                     </div>
 
-                    {ev.entry && creditSummary ? (
-                      <div className="calendar-detail-credits">
-                        <div className="calendar-detail-credit-row">
-                          <span>
-                            {creditSummary.remaining} / {ev.entry.total_limit} {ev.entry.unit} left
-                          </span>
-                          <span>{creditSummary.remainingPercent}%</span>
-                        </div>
-                        <div className="calendar-detail-bar" aria-hidden="true">
-                          <span
-                            className={`calendar-detail-bar-fill health-${ev.health}`}
-                            style={{ width: `${creditSummary.remainingPercent}%` }}
-                          />
-                        </div>
-                      </div>
+                    {ev.isFirstForProfile ? (
+                      <span className="calendar-first-pill">
+                        <StarIcon width={11} height={11} filled />
+                        <span>First</span>
+                      </span>
                     ) : null}
-
-                    {ev.entry ? (
-                      <div className="calendar-detail-actions">
-                        <button
-                          type="button"
-                          className="inline-action-btn"
-                          disabled={resettingId === ev.entry.id}
-                          onClick={() => void handleReset(ev.entry!.id)}
-                        >
-                          {resettingId === ev.entry.id ? "Resetting…" : "Mark Reset"}
-                        </button>
-                      </div>
-                    ) : null}
-                  </li>
-                );
-              })}
+                  </div>
+                </li>
+              ))}
             </ul>
           ) : null}
 
           <div className="calendar-month-agenda">
             <div className="panel-heading">
-              <h3>All in {MONTH_NAMES[month]} ({monthEvents.length})</h3>
+              <h3>
+                All in {MONTH_NAMES[month]} ({monthEvents.length})
+              </h3>
             </div>
             {monthEvents.length === 0 ? (
               <p className="view-subtitle">No platform renewals scheduled in {monthLabel}.</p>

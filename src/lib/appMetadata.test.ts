@@ -5,14 +5,8 @@ import { TALLY_APP_NAME, TALLY_FOOTER_NAVIGATION, TALLY_NAVIGATION } from "./app
 describe("Credit Tally foundation metadata", () => {
   it("keeps the product identity and primary navigation stable", () => {
     expect(TALLY_APP_NAME).toBe("Credit Tally");
-    expect(TALLY_NAVIGATION).toEqual([
-      "Dashboard",
-      "Accounts",
-      "Notifications",
-      "Calendar",
-      "Settings",
-    ]);
-    expect(TALLY_FOOTER_NAVIGATION).toEqual(["About", "Help"]);
+    expect(TALLY_NAVIGATION).toEqual(["Dashboard", "Accounts", "Notifications", "Calendar", "Settings"]);
+    expect(TALLY_FOOTER_NAVIGATION).toEqual(["About"]);
   });
 
   it("provides a dedicated SVG icon for every primary and footer navigation item", () => {

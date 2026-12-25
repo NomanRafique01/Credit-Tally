@@ -19,9 +19,7 @@ export interface CalendarRenewalEvent {
  */
 export function resolveProfileFallbackResetDate(profile: Profile): Date | null {
   const noteMatch = profile.notes.match(/Added:\s*(\d{4}-\d{2}-\d{2})/);
-  const baseStr = /^\d{4}-\d{2}-\d{2}$/.test(profile.category)
-    ? profile.category
-    : noteMatch?.[1] ?? "";
+  const baseStr = /^\d{4}-\d{2}-\d{2}$/.test(profile.category) ? profile.category : (noteMatch?.[1] ?? "");
   const created = new Date(profile.created_at);
 
   if (baseStr) {

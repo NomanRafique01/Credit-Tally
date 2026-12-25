@@ -1,10 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { VolumeIcon } from "../components/Icons";
-import {
-  NOTIFICATION_TONES,
-  playNotificationTone,
-  type NotificationToneId,
-} from "../lib/notificationTones";
+import { NOTIFICATION_TONES, playNotificationTone, type NotificationToneId } from "../lib/notificationTones";
 
 type SettingsViewProps = {
   soundEnabled: boolean;
@@ -13,13 +9,17 @@ type SettingsViewProps = {
   onSelectTone: (toneId: NotificationToneId) => void;
 };
 
-export function SettingsView({
-  soundEnabled,
-  selectedTone,
-  onToggleSound,
-  onSelectTone,
-}: SettingsViewProps) {
+export function SettingsView({ soundEnabled, selectedTone, onToggleSound, onSelectTone }: SettingsViewProps) {
   const [playingId, setPlayingId] = useState<NotificationToneId | null>(null);
+  const previewTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (previewTimerRef.current !== null) {
+        window.clearTimeout(previewTimerRef.current);
+      }
+    };
+  }, []);
 
   function handleSelectAndPreview(toneId: NotificationToneId) {
     onSelectTone(toneId);
@@ -27,9 +27,13 @@ export function SettingsView({
   }
 
   function previewTone(toneId: NotificationToneId) {
+    if (previewTimerRef.current !== null) {
+      window.clearTimeout(previewTimerRef.current);
+    }
     setPlayingId(toneId);
     playNotificationTone(toneId);
-    window.setTimeout(() => {
+    previewTimerRef.current = window.setTimeout(() => {
+      previewTimerRef.current = null;
       setPlayingId((prev) => (prev === toneId ? null : prev));
     }, 550);
   }
@@ -39,9 +43,7 @@ export function SettingsView({
       <header className="view-header">
         <div>
           <h1 className="view-title">Settings</h1>
-          <p className="view-subtitle">
-            Configure lightweight renewal alert tones and sound preferences.
-          </p>
+          <p className="view-subtitle">Configure lightweight renewal alert tones and sound preferences.</p>
         </div>
       </header>
 
@@ -53,9 +55,7 @@ export function SettingsView({
             </span>
             <div>
               <h2 id="notification-tone-heading">Notification Sound</h2>
-              <p className="profile-meta">
-                Synthesized locally with Web Audio — zero background overhead.
-              </p>
+              <p className="profile-meta">Synthesized locally with Web Audio — zero background overhead.</p>
             </div>
           </div>
 
@@ -90,9 +90,7 @@ export function SettingsView({
             return (
               <div
                 key={tone.id}
-                className={`tone-card${isSelected ? " is-selected" : ""}${
-                  isPlaying ? " is-playing" : ""
-                }`}
+                className={`tone-card${isSelected ? " is-selected" : ""}${isPlaying ? " is-playing" : ""}`}
               >
                 <button
                   type="button"

@@ -5,7 +5,7 @@ export interface RenewalBannerItem {
   id: string;
   accountName: string;
   platformName: string;
-  detail?: string;
+  renewalDate?: string;
   notificationId?: number;
 }
 
@@ -16,7 +16,7 @@ interface RenewalBannerStackProps {
   onDismiss: (item: RenewalBannerItem) => void;
 }
 
-function RenewalBannerCard({
+export function RenewalBannerCard({
   item,
   durationMs,
   onView,
@@ -55,19 +55,15 @@ function RenewalBannerCard({
           <span className="renewal-banner-sep" aria-hidden="true">
             ·
           </span>
-          <span>{item.platformName} renewed</span>
+          <span>{item.platformName}</span>
         </p>
         <p className="renewal-banner-detail">
-          {item.detail ?? "Credits reset and ready to use."}
+          {item.renewalDate ? `Credits renewed · ${item.renewalDate}` : "Credits renewed"}
         </p>
       </div>
 
       <div className="renewal-banner-actions">
-        <button
-          type="button"
-          className="renewal-banner-view"
-          onClick={() => onView(item)}
-        >
+        <button type="button" className="renewal-banner-view" onClick={() => onView(item)}>
           View
         </button>
         <button
@@ -77,8 +73,24 @@ function RenewalBannerCard({
           onClick={() => onDismiss(item)}
         >
           <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-            <line x1="2" y1="2" x2="10" y2="10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-            <line x1="10" y1="2" x2="2" y2="10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            <line
+              x1="2"
+              y1="2"
+              x2="10"
+              y2="10"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+            <line
+              x1="10"
+              y1="2"
+              x2="2"
+              y2="10"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
           </svg>
         </button>
       </div>

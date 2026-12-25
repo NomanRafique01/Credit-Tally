@@ -9,10 +9,7 @@ type AccountStateRingCardProps = {
   onSelectAccountState?: (state: AccountStateFilter) => void;
 };
 
-export function AccountStateRingCard({
-  pendingAccounts,
-  renewedAccounts,
-}: AccountStateRingCardProps) {
+export function AccountStateRingCard({ pendingAccounts, renewedAccounts }: AccountStateRingCardProps) {
   const pending = Math.max(0, pendingAccounts);
   const renewed = Math.max(0, renewedAccounts);
   const radius = 68;
@@ -21,9 +18,7 @@ export function AccountStateRingCard({
 
   const hasBoth = pending > 0 && renewed > 0;
   const canRoundBoth =
-    hasBoth &&
-    ring.pendingSegmentLength > strokeWidth * 1.4 &&
-    ring.renewedSegmentLength > strokeWidth * 1.4;
+    hasBoth && ring.pendingSegmentLength > strokeWidth * 1.4 && ring.renewedSegmentLength > strokeWidth * 1.4;
 
   const gap = hasBoth
     ? canRoundBoth
@@ -34,8 +29,7 @@ export function AccountStateRingCard({
   const pendingArc = Math.max(0, ring.pendingSegmentLength - gap);
   const renewedArc = Math.max(0, ring.renewedSegmentLength - gap);
 
-  const headerStatus =
-    ring.total === 0 ? null : pending === 0 ? "All renewed" : `${pending} due`;
+  const headerStatus = ring.total === 0 ? null : pending === 0 ? "All renewed" : `${pending} due`;
 
   return (
     <section className="dashboard-card account-state-card" aria-labelledby="account-state-title">
@@ -50,9 +44,7 @@ export function AccountStateRingCard({
           </div>
         </div>
         {headerStatus ? (
-          <span className={`asr-status-badge ${pending === 0 ? "is-complete" : ""}`}>
-            {headerStatus}
-          </span>
+          <span className={`asr-status-badge ${pending === 0 ? "is-complete" : ""}`}>{headerStatus}</span>
         ) : null}
       </div>
 
@@ -66,12 +58,12 @@ export function AccountStateRingCard({
             >
               <defs>
                 <linearGradient id="asr-grad-pending" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#fbbf24" />
-                  <stop offset="100%" stopColor="#d97706" />
+                  <stop offset="0%" stopColor="#8fa8c8" />
+                  <stop offset="100%" stopColor="#527299" />
                 </linearGradient>
                 <linearGradient id="asr-grad-renewed" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#14b8a6" />
-                  <stop offset="100%" stopColor="#0f766e" />
+                  <stop offset="0%" stopColor="#1b5599" />
+                  <stop offset="100%" stopColor="#002147" />
                 </linearGradient>
               </defs>
 

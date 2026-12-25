@@ -112,16 +112,6 @@ export function AboutIcon(props: IconProps) {
   );
 }
 
-export function HelpIcon(props: IconProps) {
-  return (
-    <svg {...baseProps} {...props}>
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M9.5 9.25a2.5 2.5 0 0 1 4.75.75c0 1.5-2.25 2-2.25 3.25" />
-      <circle cx="12" cy="16.25" r="0.5" fill="currentColor" />
-    </svg>
-  );
-}
-
 export function SearchIcon(props: IconProps) {
   return (
     <svg {...baseProps} width={18} height={18} {...props}>
@@ -149,13 +139,7 @@ export function ChevronRightIcon(props: IconProps) {
 
 export function StarIcon({ filled = false, ...props }: IconProps & { filled?: boolean }) {
   return (
-    <svg
-      {...baseProps}
-      width={16}
-      height={16}
-      fill={filled ? "currentColor" : "none"}
-      {...props}
-    >
+    <svg {...baseProps} width={16} height={16} fill={filled ? "currentColor" : "none"} {...props}>
       <polygon points="12 2.5 14.9 8.4 21.4 9.3 16.7 13.9 17.8 20.4 12 17.3 6.2 20.4 7.3 13.9 2.6 9.3 9.1 8.4 12 2.5" />
     </svg>
   );
@@ -193,7 +177,5 @@ export function NavigationIcon({ item, ...props }: IconProps & { item: TallyNavI
       return <SettingsIcon {...props} />;
     case "About":
       return <AboutIcon {...props} />;
-    case "Help":
-      return <HelpIcon {...props} />;
   }
 }

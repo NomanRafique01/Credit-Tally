@@ -18,11 +18,7 @@ const BREAKDOWN_TONES = [
   "tone-slate",
 ] as const;
 
-export function PlatformBreakdownCard({
-  profiles,
-  onViewAll,
-  onSelectPlatform,
-}: PlatformBreakdownCardProps) {
+export function PlatformBreakdownCard({ profiles, onViewAll, onSelectPlatform }: PlatformBreakdownCardProps) {
   const breakdown = useMemo(() => {
     const counts = new Map<string, { label: string; count: number }>();
     for (const p of profiles) {
@@ -64,9 +60,7 @@ export function PlatformBreakdownCard({
             <ReportsIcon />
           </span>
           <strong className="dashboard-empty-title">No platforms yet</strong>
-          <p className="dashboard-empty-copy">
-            Add an account to see your platform breakdown.
-          </p>
+          <p className="dashboard-empty-copy">Add an account to see your platform breakdown.</p>
         </div>
       ) : (
         <ul className="platform-breakdown-list">
@@ -89,10 +83,7 @@ export function PlatformBreakdownCard({
                       <span className="platform-breakdown-count">{item.count}</span>
                     </div>
                     <div className="platform-breakdown-bar-track" aria-hidden="true">
-                      <div
-                        className={`platform-breakdown-bar-fill ${tone}`}
-                        style={{ width: `${pct}%` }}
-                      />
+                      <div className={`platform-breakdown-bar-fill ${tone}`} style={{ width: `${pct}%` }} />
                     </div>
                   </div>
                 </button>

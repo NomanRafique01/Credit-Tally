@@ -1,3 +1,4 @@
+import { RemindersIcon } from "../components/Icons";
 import { PlatformIcon } from "../components/PlatformIcon";
 import type { NotificationHistoryItem } from "../lib/notificationHistory";
 import { formatDateTime12Hr } from "../lib/timeUtils";
@@ -5,24 +6,16 @@ import { formatDateTime12Hr } from "../lib/timeUtils";
 type NotificationsViewProps = {
   history: NotificationHistoryItem[];
   onClearHistory: () => void;
-  onLoadSamples: () => void;
   onOpenAccount: (accountName: string) => void;
 };
 
-export function NotificationsView({
-  history,
-  onClearHistory,
-  onLoadSamples,
-  onOpenAccount,
-}: NotificationsViewProps) {
+export function NotificationsView({ history, onClearHistory, onOpenAccount }: NotificationsViewProps) {
   return (
     <div className="accounts-view">
       <header className="view-header">
         <div>
           <h1 className="view-title">Notifications</h1>
-          <p className="view-subtitle">
-            Popped-up renewal notifications and history.
-          </p>
+          <p className="view-subtitle">Popped-up renewal notifications and history.</p>
         </div>
       </header>
 
@@ -30,13 +23,6 @@ export function NotificationsView({
         <div className="panel-heading">
           <h2>Notification History ({history.length})</h2>
           <div className="history-heading-actions">
-            <button
-              type="button"
-              className="inline-action-btn"
-              onClick={onLoadSamples}
-            >
-              Add Test
-            </button>
             <button
               type="button"
               className="clear-history-btn"
@@ -48,8 +34,14 @@ export function NotificationsView({
           </div>
         </div>
         {history.length === 0 ? (
-          <div className="empty-state-card">
-            <p>No renewal notifications have popped up yet.</p>
+          <div className="dashboard-empty-state">
+            <span className="dashboard-empty-icon" aria-hidden="true">
+              <RemindersIcon />
+            </span>
+            <strong className="dashboard-empty-title">No notifications yet</strong>
+            <p className="dashboard-empty-copy">
+              Renewal alerts and reset popups will appear here when your accounts reach their scheduled time.
+            </p>
           </div>
         ) : (
           <ul className="history-list">
@@ -60,11 +52,10 @@ export function NotificationsView({
                 </div>
                 <div className="history-item-body">
                   <strong>
-                    {item.accountName} · {item.platformName} renewed
+                    {item.accountName} · {item.platformName}
                   </strong>
-                  <div className="profile-meta">{item.detail}</div>
                   <div className="entry-secondary">
-                    {formatDateTime12Hr(item.firedAt)}
+                    Credits renewed · {item.renewalDate || formatDateTime12Hr(item.firedAt)}
                   </div>
                 </div>
                 <button

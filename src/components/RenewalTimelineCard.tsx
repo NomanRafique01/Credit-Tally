@@ -38,18 +38,13 @@ export function RenewalTimelineCard({ items, onViewCalendar }: RenewalTimelineCa
             <CalendarIcon />
           </span>
           <strong className="dashboard-empty-title">No renewal events yet</strong>
-          <p className="dashboard-empty-copy">
-            Upcoming and completed resets will appear here.
-          </p>
+          <p className="dashboard-empty-copy">Upcoming and completed resets will appear here.</p>
         </div>
       ) : (
         <ul className="timeline-list">
           {items.map((item) => (
             <li key={item.id} className="timeline-item">
-              <span
-                className={`timeline-platform-badge timeline-node-${item.state}`}
-                aria-hidden="true"
-              >
+              <span className={`timeline-platform-badge timeline-node-${item.state}`} aria-hidden="true">
                 <PlatformIcon platform={item.platform} width={15} height={15} />
               </span>
               <div className="timeline-content">
@@ -57,9 +52,7 @@ export function RenewalTimelineCard({ items, onViewCalendar }: RenewalTimelineCa
                   <strong>{item.accountName}</strong>
                   <span className="timeline-platform-tag">{item.platform}</span>
                 </div>
-                <span className="timeline-date-row">
-                  {item.dateLabel}
-                </span>
+                <span className="timeline-date-row">{item.dateLabel}</span>
               </div>
               <span className={`timeline-pill timeline-pill-${item.state}`}>{item.statusLabel}</span>
             </li>

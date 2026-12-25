@@ -21,6 +21,7 @@ import {
   resetCreditEntry,
   updateProfile,
   upsertCreditEntry,
+  upsertReminderRule,
   type CreditEntry,
   type CreditEntryInput,
   type DashboardSummary,
@@ -90,12 +91,7 @@ export function useTallyData() {
       return;
     }
     let cancelled = false;
-    void Promise.all([
-      listProfiles(true),
-      listCreditEntries(),
-      getDashboardSummary(),
-      listNotifications(50),
-    ])
+    void Promise.all([listProfiles(true), listCreditEntries(), getDashboardSummary(), listNotifications(50)])
       .then(([nextProfiles, nextEntries, nextSummary, nextNotifications]) => {
         if (cancelled) return;
         setError(null);
@@ -155,8 +151,7 @@ export function useTallyData() {
     let renewedAccounts = 0;
     let pendingAccounts = 0;
     for (const group of groups.values()) {
-      const allRenewed =
-        group.platforms.size > 0 && group.renewed.size === group.platforms.size;
+      const allRenewed = group.platforms.size > 0 && group.renewed.size === group.platforms.size;
       if (allRenewed) {
         renewedAccounts += 1;
       } else {
@@ -210,10 +205,7 @@ export function useTallyData() {
 
     const recentResetEntries = entries
       .filter((e) => e.last_reset_at !== null && isSameLocalDay(e.last_reset_at))
-      .sort(
-        (a, b) =>
-          new Date(b.last_reset_at!).getTime() - new Date(a.last_reset_at!).getTime(),
-      );
+      .sort((a, b) => new Date(b.last_reset_at!).getTime() - new Date(a.last_reset_at!).getTime());
 
     for (const entry of recentResetEntries) {
       const profile = profileMap.get(entry.profile_id);
@@ -262,9 +254,7 @@ export function useTallyData() {
   const saveProfile = useCallback(
     async (input: ProfileInput) => {
       const saved =
-        input.id != null
-          ? await updateProfile({ ...input, id: input.id })
-          : await createProfile(input);
+        input.id != null ? await updateProfile({ ...input, id: input.id }) : await createProfile(input);
       await refresh();
       return saved;
     },
@@ -282,6 +272,13 @@ export function useTallyData() {
   const saveEntry = useCallback(
     async (input: CreditEntryInput) => {
       const saved = await upsertCreditEntry(input);
+      if (input.id == null && saved.next_reset_at) {
+        await upsertReminderRule({
+          entry_id: saved.id,
+          lead_minutes: 0,
+          enabled: true,
+        }).catch(() => undefined);
+      }
       await refresh();
       return saved;
     },
@@ -317,12 +314,9 @@ export function useTallyData() {
   const removeProfile = useCallback(
     async (profileIds: number[]) => {
       const realIds = profileIds.filter((id) => id > 0);
-      for (const id of realIds) {
-        await deleteProfile(id);
-      }
-      if (realIds.length > 0) {
-        await refresh();
-      }
+      if (realIds.length === 0) return;
+      await Promise.all(realIds.map((id) => deleteProfile(id)));
+      await refresh();
     },
     [refresh],
   );

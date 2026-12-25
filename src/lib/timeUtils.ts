@@ -6,30 +6,11 @@ export interface TwelveHourTime {
   meridiem: Meridiem;
 }
 
-export const HOURS_12 = [
-  "01",
-  "02",
-  "03",
-  "04",
-  "05",
-  "06",
-  "07",
-  "08",
-  "09",
-  "10",
-  "11",
-  "12",
-] as const;
+export const HOURS_12 = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"] as const;
 
-export const MINUTES_60 = Array.from({ length: 60 }, (_, index) =>
-  String(index).padStart(2, "0"),
-);
+export const MINUTES_60 = Array.from({ length: 60 }, (_, index) => String(index).padStart(2, "0"));
 
-export function formatTwelveHourTime(
-  hour: string,
-  minute: string,
-  meridiem: Meridiem,
-): string {
+export function formatTwelveHourTime(hour: string, minute: string, meridiem: Meridiem): string {
   return `${hour.padStart(2, "0")}:${minute.padStart(2, "0")} ${meridiem}`;
 }
 
@@ -40,14 +21,7 @@ export function to24HourParts(
 ): { hours: number; minutes: number } | null {
   const h = Number(hour);
   const m = Number(minute);
-  if (
-    !Number.isInteger(h) ||
-    h < 1 ||
-    h > 12 ||
-    !Number.isInteger(m) ||
-    m < 0 ||
-    m > 59
-  ) {
+  if (!Number.isInteger(h) || h < 1 || h > 12 || !Number.isInteger(m) || m < 0 || m > 59) {
     return null;
   }
 

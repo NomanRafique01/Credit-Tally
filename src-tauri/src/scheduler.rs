@@ -3,8 +3,8 @@ use std::time::Duration as StdDuration;
 
 use chrono::{DateTime, Utc};
 use tauri::{AppHandle, Emitter, Manager};
-use tauri_plugin_notification::NotificationExt;
 
+use crate::ToastPayload;
 use crate::db::Database;
 use crate::db::models::NotificationLogItem;
 
@@ -95,13 +95,35 @@ pub fn spawn_scheduler(app: AppHandle, signal: SchedulerSignal) {
                         .map(|s| s.notifications_enabled)
                         .unwrap_or(true);
                     if notifications_enabled {
+                        let entries = db.list_credit_entries(None).unwrap_or_default();
+                        let profiles = db.list_profiles(true).unwrap_or_default();
                         for item in &fired {
-                            let _ = app
-                                .notification()
-                                .builder()
-                                .title(&item.title)
-                                .body(&item.body)
-                                .show();
+                            let entry = entries.iter().find(|e| e.id == item.entry_id);
+                            let profile = entry.and_then(|e| {
+                                profiles.iter().find(|p| p.id == e.profile_id)
+                            });
+                            let account_name = profile
+                                .map(|p| p.name.clone())
+                                .unwrap_or_else(|| "Account".to_string());
+                            let platform_name = profile
+                                .map(|p| p.provider.clone())
+                                .filter(|s| !s.is_empty())
+                                .or_else(|| entry.map(|e| e.label.clone()))
+                                .unwrap_or_else(|| item.title.clone());
+                            let renewal_date = entry
+                                .and_then(|e| e.next_reset_at.clone())
+                                .unwrap_or_else(|| item.fired_at.clone());
+
+                            crate::show_notification_toast(
+                                &app,
+                                ToastPayload {
+                                    id: format!("notif-{}", item.id),
+                                    account_name,
+                                    platform_name,
+                                    renewal_date,
+                                    notification_id: Some(item.id),
+                                },
+                            );
                         }
                     }
                 }

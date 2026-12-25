@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import appIconUrl from "./assets/app-icon.png";
 import { NavigationIcon } from "./components/Icons";
@@ -7,7 +8,6 @@ import {
   appendNotificationHistory,
   clearNotificationHistory,
   loadNotificationHistory,
-  loadSampleNotificationHistory,
   type NotificationHistoryItem,
 } from "./lib/notificationHistory";
 import {
@@ -25,9 +25,11 @@ import {
   type TallyNavItem,
 } from "./lib/appMetadata";
 import { buildCalendarRenewalEvents } from "./lib/calendarUtils";
-import { formatTime12Hr } from "./lib/timeUtils";
+import { isTauriRuntime } from "./lib/ipc";
+import { formatDateTime12Hr } from "./lib/timeUtils";
 import { useTallyData } from "./lib/useTallyData";
 import { AccountsView } from "./views/AccountsView";
+import { AboutView } from "./views/AboutView";
 import { CalendarView } from "./views/CalendarView";
 import { DashboardView, type AccountFilter } from "./views/DashboardView";
 import { NotificationsView } from "./views/NotificationsView";
@@ -45,11 +47,11 @@ function App() {
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => loadNotificationSoundEnabled());
   const [selectedTone, setSelectedTone] = useState<NotificationToneId>(() => loadSelectedTone());
   const seenNotificationIds = useRef<Set<number> | null>(null);
+  const activeBannerIdsRef = useRef<Set<string>>(new Set());
   const {
     profiles,
     entries,
     notifications,
-    summary,
     error,
     kpiMetrics,
     upcomingRenewal,
@@ -63,19 +65,18 @@ function App() {
     ackNotification,
   } = useTallyData();
 
-  const reminderCount = summary.upcoming_count + summary.overdue_count;
+  const notificationCount = notificationHistory.length;
   const isDashboard = activeNav === "Dashboard";
   const isCalendar = activeNav === "Calendar";
 
   const pushRenewalBanner = useCallback(
     (banner: RenewalBannerItem) => {
-      let added = false;
-      setRenewalBanners((prev) => {
-        if (prev.some((item) => item.id === banner.id)) return prev;
-        added = true;
-        return [...prev, banner];
-      });
-      if (added && soundEnabled) {
+      if (activeBannerIdsRef.current.has(banner.id)) {
+        return;
+      }
+      activeBannerIdsRef.current.add(banner.id);
+      setRenewalBanners((prev) => (prev.some((item) => item.id === banner.id) ? prev : [...prev, banner]));
+      if (soundEnabled) {
         playNotificationTone(selectedTone);
       }
       setNotificationHistory((prev) =>
@@ -83,7 +84,7 @@ function App() {
           id: banner.id,
           accountName: banner.accountName,
           platformName: banner.platformName,
-          detail: banner.detail ?? "Credits reset and ready to use.",
+          renewalDate: banner.renewalDate ?? formatDateTime12Hr(new Date()),
           firedAt: new Date().toISOString(),
           notificationId: banner.notificationId,
         }),
@@ -106,12 +107,9 @@ function App() {
     setNotificationHistory(clearNotificationHistory());
   }, []);
 
-  const handleLoadSampleHistory = useCallback(() => {
-    setNotificationHistory(loadSampleNotificationHistory());
-  }, []);
-
   const dismissRenewalBanner = useCallback(
     (item: RenewalBannerItem) => {
+      activeBannerIdsRef.current.delete(item.id);
       setRenewalBanners((prev) => prev.filter((b) => b.id !== item.id));
       if (item.notificationId !== undefined) {
         void ackNotification(item.notificationId);
@@ -141,6 +139,7 @@ function App() {
       seenNotificationIds.current = new Set(notifications.map((n) => n.id));
       return;
     }
+    const newBanners: RenewalBannerItem[] = [];
     for (const item of notifications) {
       if (seenNotificationIds.current.has(item.id)) continue;
       seenNotificationIds.current.add(item.id);
@@ -148,17 +147,28 @@ function App() {
 
       const entry = entries.find((e) => e.id === item.entry_id);
       const profile = entry ? profiles.find((p) => p.id === entry.profile_id) : undefined;
-      pushRenewalBanner({
+      const renewalIso = entry?.next_reset_at ?? item.fired_at;
+      newBanners.push({
         id: `notif-${item.id}`,
         accountName: profile?.name ?? "Account",
         platformName: profile?.provider ?? entry?.label ?? item.title,
-        detail: item.body || "Credits reset and ready to use.",
+        renewalDate: formatDateTime12Hr(renewalIso),
         notificationId: item.id,
       });
     }
+    if (newBanners.length === 0) return;
+    const timer = window.setTimeout(() => {
+      for (const banner of newBanners) {
+        pushRenewalBanner(banner);
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [entries, notifications, profiles, pushRenewalBanner]);
 
   useEffect(() => {
+    if (isTauriRuntime()) {
+      return;
+    }
     const FIRED_POPUPS_KEY = "tally.fired_renewal_popups.v1";
     const RECENT_WINDOW_MS = 15 * 60 * 1000;
 
@@ -166,7 +176,9 @@ function App() {
       try {
         const raw = window.localStorage.getItem(FIRED_POPUPS_KEY);
         const parsed = raw ? JSON.parse(raw) : [];
-        return Array.isArray(parsed) ? new Set(parsed.filter((v): v is string => typeof v === "string")) : new Set();
+        return Array.isArray(parsed)
+          ? new Set(parsed.filter((v): v is string => typeof v === "string"))
+          : new Set();
       } catch {
         return new Set();
       }
@@ -201,7 +213,7 @@ function App() {
           id: `due-${ev.id}-${resetMs}`,
           accountName: ev.profileName,
           platformName: ev.platform,
-          detail: `Scheduled renewal at ${formatTime12Hr(ev.resetDate)} — credits ready.`,
+          renewalDate: formatDateTime12Hr(ev.resetDate),
         });
       }
 
@@ -210,10 +222,30 @@ function App() {
       }
     }
 
-    checkDueRenewals();
+    const initialTimer = window.setTimeout(checkDueRenewals, 0);
     const timer = window.setInterval(checkDueRenewals, 15_000);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearTimeout(initialTimer);
+      window.clearInterval(timer);
+    };
   }, [entries, profiles, pushRenewalBanner]);
+
+  useEffect(() => {
+    if (!isTauriRuntime()) {
+      return;
+    }
+    let active = true;
+    const unlistenPromise = listen<string>("open-account-from-toast", (event) => {
+      if (!active) return;
+      setProfilesFilter("all");
+      setProfilesSearch(event.payload ?? "");
+      setActiveNav("Accounts");
+    });
+    return () => {
+      active = false;
+      void unlistenPromise.then((unlisten) => unlisten());
+    };
+  }, []);
 
   const handleResetEntry = useCallback(
     async (entryId: number) => {
@@ -223,7 +255,7 @@ function App() {
         id: `reset-${entryId}-${Date.now()}`,
         accountName: profile?.name ?? "Account",
         platformName: profile?.provider ?? updated.label,
-        detail: "Credits reset and ready to use.",
+        renewalDate: formatDateTime12Hr(updated.next_reset_at ?? new Date()),
       });
       return updated;
     },
@@ -259,8 +291,8 @@ function App() {
                   <NavigationIcon item={item} />
                 </span>
                 <span className="navigation-label">{item}</span>
-                {item === "Notifications" && reminderCount > 0 ? (
-                  <span className="nav-badge">{reminderCount}</span>
+                {item === "Notifications" && notificationCount > 0 ? (
+                  <span className="nav-badge">{notificationCount}</span>
                 ) : null}
               </button>
             );
@@ -291,14 +323,17 @@ function App() {
       </aside>
 
       <div className="main-column">
-        <header className="window-titlebar" data-tauri-drag-region>
+        <header className="window-titlebar">
+          <div className="window-drag-region" data-tauri-drag-region />
           <div className="window-controls">
             <button
               type="button"
               className="window-control-btn"
               aria-label="Minimize window"
               onClick={() => {
-                void getCurrentWindow().minimize().catch(() => undefined);
+                void getCurrentWindow()
+                  .minimize()
+                  .catch(() => undefined);
               }}
             >
               <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
@@ -310,7 +345,9 @@ function App() {
               className="window-control-btn"
               aria-label="Maximize or restore window"
               onClick={() => {
-                void getCurrentWindow().toggleMaximize().catch(() => undefined);
+                void getCurrentWindow()
+                  .toggleMaximize()
+                  .catch(() => undefined);
               }}
             >
               <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
@@ -330,7 +367,9 @@ function App() {
               className="window-control-btn is-close"
               aria-label="Close window"
               onClick={() => {
-                void getCurrentWindow().close().catch(() => undefined);
+                void getCurrentWindow()
+                  .close()
+                  .catch(() => undefined);
               }}
             >
               <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
@@ -387,7 +426,6 @@ function App() {
             <NotificationsView
               history={notificationHistory}
               onClearHistory={handleClearHistory}
-              onLoadSamples={handleLoadSampleHistory}
               onOpenAccount={(accountName) => openProfiles("all", accountName)}
             />
           ) : activeNav === "Settings" ? (
@@ -398,13 +436,7 @@ function App() {
               onSelectTone={handleSelectTone}
             />
           ) : (
-            <section className="empty-state-card">
-              <h1>{activeNav}</h1>
-              <p>{`${TALLY_APP_NAME} — Local-first credit and renewal tracker.`}</p>
-              <button type="button" className="btn-primary" onClick={() => setActiveNav("Dashboard")}>
-                Back to Dashboard
-              </button>
-            </section>
+            <AboutView onBackToDashboard={() => setActiveNav("Dashboard")} />
           )}
         </main>
       </div>
