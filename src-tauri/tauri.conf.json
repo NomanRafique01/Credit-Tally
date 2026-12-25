@@ -13,7 +13,9 @@
     "windows": [
       {
         "title": "Credit Tally",
-        "width": 1120,
+        "decorations": false,
+        "visible": false,
+        "width": 1180,
         "height": 760,
         "minWidth": 360,
         "minHeight": 540,
@@ -28,12 +30,53 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "category": "Utility",
+    "shortDescription": "Local-first credit and renewal tracker",
+    "longDescription": "Credit Tally tracks AI & cloud credit balances, usage limits, and renewal schedules locally with native reminders.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "windows": {
+      "nsis": {
+        "sidebarImage": "./windows/installer-sidebar.bmp",
+        "headerImage": "./windows/installer-header.bmp",
+        "installerIcon": "./icons/icon.ico",
+        "installerHooks": "./windows/installer-hooks.nsh",
+        "installMode": "currentUser",
+        "displayLanguageSelector": false
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "10.15",
+      "dmg": {
+        "appPosition": {
+          "x": 180,
+          "y": 170
+        },
+        "applicationFolderPosition": {
+          "x": 480,
+          "y": 170
+        },
+        "windowSize": {
+          "width": 660,
+          "height": 400
+        }
+      }
+    },
+    "linux": {
+      "deb": {
+        "section": "utils"
+      },
+      "rpm": {
+        "release": "1"
+      },
+      "appimage": {
+        "bundleMediaFramework": false
+      }
+    }
   }
 }

@@ -21,6 +21,59 @@ export function computeDonutRing(active: number, total: number, radius = 62): Do
   return { percentage, circumference, dashOffset };
 }
 
+export type AccountStateRingGeometry = {
+  total: number;
+  pendingPercentage: number;
+  renewedPercentage: number;
+  circumference: number;
+  pendingSegmentLength: number;
+  renewedSegmentLength: number;
+  renewedSegmentOffset: number;
+};
+
+/**
+ * Geometry for the Renewal Timeline statistic ring. Pending and renewed use
+ * the same account counts as the dashboard KPI cards, so the ring, the KPIs,
+ * and the account filters always agree with each other.
+ */
+export function computeAccountStateRing(
+  pendingAccounts: number,
+  renewedAccounts: number,
+  radius = 48,
+): AccountStateRingGeometry {
+  const pending = Math.max(0, pendingAccounts);
+  const renewed = Math.max(0, renewedAccounts);
+  const total = pending + renewed;
+  const circumference = 2 * Math.PI * radius;
+
+  if (total <= 0) {
+    return {
+      total: 0,
+      pendingPercentage: 0,
+      renewedPercentage: 0,
+      circumference,
+      pendingSegmentLength: 0,
+      renewedSegmentLength: 0,
+      renewedSegmentOffset: 0,
+    };
+  }
+
+  const pendingSegmentLength = (pending / total) * circumference;
+  const renewedSegmentLength = (renewed / total) * circumference;
+  const pendingPercentage = Math.round((pending / total) * 100);
+
+  return {
+    total,
+    pendingPercentage,
+    // Derive the second percentage so the two labels always add up to 100.
+    renewedPercentage: 100 - pendingPercentage,
+    circumference,
+    pendingSegmentLength,
+    renewedSegmentLength,
+    renewedSegmentOffset: -pendingSegmentLength,
+  };
+}
+
 export function formatReminderMessage(upcoming: UpcomingRenewalSummary | null): string {
   if (!upcoming) {
     return "No upcoming renewals scheduled yet. Add an account to start tracking reset dates.";

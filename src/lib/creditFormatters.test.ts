@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  classifyCreditHealth,
-  computeRemainingCredit,
-  formatRenewalCountdown,
-} from "./creditFormatters";
+import { classifyCreditHealth, computeRemainingCredit, formatRenewalCountdown } from "./creditFormatters";
 
 describe("computeRemainingCredit", () => {
   it("handles zero or invalid limits safely", () => {
@@ -56,26 +52,16 @@ describe("formatRenewalCountdown", () => {
 
 describe("classifyCreditHealth", () => {
   it("classifies overdue and exhausted as overdue", () => {
-    expect(
-      classifyCreditHealth({ total_limit: 100, used_amount: 20, status: "overdue" }),
-    ).toBe("overdue");
-    expect(
-      classifyCreditHealth({ total_limit: 100, used_amount: 100, status: "exhausted" }),
-    ).toBe("overdue");
+    expect(classifyCreditHealth({ total_limit: 100, used_amount: 20, status: "overdue" })).toBe("overdue");
+    expect(classifyCreditHealth({ total_limit: 100, used_amount: 100, status: "exhausted" })).toBe("overdue");
   });
 
   it("classifies upcoming or >=80% usage as warning", () => {
-    expect(
-      classifyCreditHealth({ total_limit: 100, used_amount: 10, status: "upcoming" }),
-    ).toBe("warning");
-    expect(
-      classifyCreditHealth({ total_limit: 100, used_amount: 80, status: "ok" }),
-    ).toBe("warning");
+    expect(classifyCreditHealth({ total_limit: 100, used_amount: 10, status: "upcoming" })).toBe("warning");
+    expect(classifyCreditHealth({ total_limit: 100, used_amount: 80, status: "ok" })).toBe("warning");
   });
 
   it("classifies healthy entries as ok", () => {
-    expect(
-      classifyCreditHealth({ total_limit: 100, used_amount: 40, status: "ok" }),
-    ).toBe("ok");
+    expect(classifyCreditHealth({ total_limit: 100, used_amount: 40, status: "ok" })).toBe("ok");
   });
 });

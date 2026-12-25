@@ -121,9 +121,7 @@ function toIpcError(err: unknown): IpcError {
   if (typeof err === "object" && err !== null && "code" in err && "message" in err) {
     const payload = err as Partial<CommandErrorPayload>;
     const code =
-      payload.code === "validation" ||
-      payload.code === "not_found" ||
-      payload.code === "database"
+      payload.code === "validation" || payload.code === "not_found" || payload.code === "database"
         ? payload.code
         : "unknown";
     return new IpcError(code, String(payload.message ?? "Unknown IPC error"));
@@ -160,6 +158,10 @@ export function updateProfile(input: ProfileInput & { id: number }): Promise<Pro
 
 export function archiveProfile(profileId: number, archived = true): Promise<void> {
   return callCommand<void>("archive_profile", { profileId, archived });
+}
+
+export function deleteProfile(profileId: number): Promise<void> {
+  return callCommand<void>("delete_profile", { profileId });
 }
 
 export function listCreditEntries(profileId?: number): Promise<CreditEntry[]> {

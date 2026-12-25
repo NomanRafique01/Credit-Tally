@@ -8,7 +8,21 @@ use super::models::{
 use super::renewal::{classify_entry_status, compute_next_reset_at};
 use super::{Database, DbError};
 
-const UPCOMING_WINDOW_HOURS: i64 = 48;
+const DEFAULT_UPCOMING_WINDOW_HOURS: i64 = 48;
+
+fn read_upcoming_window_hours(conn: &rusqlite::Connection) -> i64 {
+    conn.query_row(
+        "SELECT value FROM app_settings WHERE key = 'upcoming_window_hours'",
+        [],
+        |row| row.get::<_, String>(0),
+    )
+    .optional()
+    .ok()
+    .flatten()
+    .and_then(|v| v.parse::<i64>().ok())
+    .filter(|&v| v >= 1)
+    .unwrap_or(DEFAULT_UPCOMING_WINDOW_HOURS)
+}
 
 fn now_rfc3339() -> String {
     Utc::now().to_rfc3339()
@@ -135,12 +149,24 @@ impl Database {
         })
     }
 
+    pub fn delete_profile(&self, profile_id: i64) -> Result<(), DbError> {
+        self.with_conn(|conn| {
+            let affected =
+                conn.execute("DELETE FROM profiles WHERE id = ?1", params![profile_id])?;
+            if affected == 0 {
+                return Err(DbError::NotFound(format!("profile {profile_id}")));
+            }
+            Ok(())
+        })
+    }
+
     pub fn list_credit_entries(
         &self,
         profile_id: Option<i64>,
     ) -> Result<Vec<CreditEntry>, DbError> {
         let now = Utc::now();
         self.with_conn(|conn| {
+            let upcoming_window_hours = read_upcoming_window_hours(conn);
             let base = "SELECT id, profile_id, label, total_limit, used_amount, unit,
                                renewal_cadence, custom_interval_days, next_reset_at,
                                last_reset_at, created_at, updated_at
@@ -151,7 +177,9 @@ impl Database {
                 let mut stmt = conn.prepare(&format!(
                     "{base} WHERE profile_id = ?1 ORDER BY COALESCE(next_reset_at, '9999') ASC, id ASC"
                 ))?;
-                let rows = stmt.query_map([pid], |row| map_credit_entry(row, now))?;
+                let rows = stmt.query_map([pid], |row| {
+                    map_credit_entry(row, now, upcoming_window_hours)
+                })?;
                 for row in rows {
                     entries.push(row?);
                 }
@@ -159,7 +187,8 @@ impl Database {
                 let mut stmt = conn.prepare(&format!(
                     "{base} ORDER BY COALESCE(next_reset_at, '9999') ASC, id ASC"
                 ))?;
-                let rows = stmt.query_map([], |row| map_credit_entry(row, now))?;
+                let rows =
+                    stmt.query_map([], |row| map_credit_entry(row, now, upcoming_window_hours))?;
                 for row in rows {
                     entries.push(row?);
                 }
@@ -234,13 +263,14 @@ impl Database {
                 conn.last_insert_rowid()
             };
 
+            let upcoming_window_hours = read_upcoming_window_hours(conn);
             conn.query_row(
                 "SELECT id, profile_id, label, total_limit, used_amount, unit,
                         renewal_cadence, custom_interval_days, next_reset_at,
                         last_reset_at, created_at, updated_at
                  FROM credit_entries WHERE id = ?1",
                 [id],
-                |row| map_credit_entry(row, now),
+                |row| map_credit_entry(row, now, upcoming_window_hours),
             )
             .map_err(DbError::from)
         })
@@ -259,13 +289,14 @@ impl Database {
             if affected == 0 {
                 return Err(DbError::NotFound(format!("credit_entry {entry_id}")));
             }
+            let upcoming_window_hours = read_upcoming_window_hours(conn);
             conn.query_row(
                 "SELECT id, profile_id, label, total_limit, used_amount, unit,
                         renewal_cadence, custom_interval_days, next_reset_at,
                         last_reset_at, created_at, updated_at
                  FROM credit_entries WHERE id = ?1",
                 [entry_id],
-                |row| map_credit_entry(row, now),
+                |row| map_credit_entry(row, now, upcoming_window_hours),
             )
             .map_err(DbError::from)
         })
@@ -285,7 +316,7 @@ impl Database {
                 .optional()?
                 .ok_or_else(|| DbError::NotFound(format!("credit_entry {entry_id}")))?;
 
-            let cadence = RenewalCadence::from_str(&cadence_str).unwrap_or(RenewalCadence::Monthly);
+            let cadence = RenewalCadence::parse(&cadence_str).unwrap_or(RenewalCadence::Monthly);
             let anchor = parse_rfc3339(current_next.as_deref())
                 .filter(|dt| *dt > now)
                 .unwrap_or(now);
@@ -299,13 +330,14 @@ impl Database {
                 params![now_str, next_reset, entry_id],
             )?;
 
+            let upcoming_window_hours = read_upcoming_window_hours(conn);
             conn.query_row(
                 "SELECT id, profile_id, label, total_limit, used_amount, unit,
                         renewal_cadence, custom_interval_days, next_reset_at,
                         last_reset_at, created_at, updated_at
                  FROM credit_entries WHERE id = ?1",
                 [entry_id],
-                |row| map_credit_entry(row, now),
+                |row| map_credit_entry(row, now, upcoming_window_hours),
             )
             .map_err(DbError::from)
         })
@@ -691,18 +723,19 @@ impl Database {
 fn map_credit_entry(
     row: &rusqlite::Row<'_>,
     now: DateTime<Utc>,
+    upcoming_window_hours: i64,
 ) -> Result<CreditEntry, rusqlite::Error> {
     let total_limit: f64 = row.get(3)?;
     let used_amount: f64 = row.get(4)?;
     let cadence_str: String = row.get(6)?;
     let next_reset_at: Option<String> = row.get(8)?;
-    let cadence = RenewalCadence::from_str(&cadence_str).unwrap_or(RenewalCadence::Monthly);
+    let cadence = RenewalCadence::parse(&cadence_str).unwrap_or(RenewalCadence::Monthly);
     let status = classify_entry_status(
         used_amount,
         total_limit,
         parse_rfc3339(next_reset_at.as_deref()),
         now,
-        UPCOMING_WINDOW_HOURS,
+        upcoming_window_hours,
     );
 
     Ok(CreditEntry {
@@ -821,5 +854,202 @@ mod tests {
         assert_eq!(db.get_setting("theme").unwrap(), None);
         db.set_setting("theme", "light").unwrap();
         assert_eq!(db.get_setting("theme").unwrap().as_deref(), Some("light"));
+    }
+
+    #[test]
+    fn profile_validation_archive_and_delete_cascade() {
+        let db = Database::open_in_memory().unwrap();
+        let err = db
+            .upsert_profile(ProfileInput {
+                id: None,
+                name: "   ".into(),
+                provider: "OpenAI".into(),
+                category: "AI".into(),
+                notes: "".into(),
+                icon: None,
+            })
+            .unwrap_err();
+        assert!(matches!(err, DbError::Validation(_)));
+
+        let missing = db.archive_profile(9999, true).unwrap_err();
+        assert!(matches!(missing, DbError::NotFound(_)));
+
+        let p1 = db
+            .upsert_profile(ProfileInput {
+                id: None,
+                name: "Alpha".into(),
+                provider: "Cursor".into(),
+                category: "2026-06-01".into(),
+                notes: "Added: 2026-06-01".into(),
+                icon: Some("  ".into()),
+            })
+            .unwrap();
+        assert_eq!(p1.icon, "sparkles");
+
+        db.upsert_credit_entry(CreditEntryInput {
+            id: None,
+            profile_id: p1.id,
+            label: "Monthly".into(),
+            total_limit: 500.0,
+            used_amount: 10.0,
+            unit: "credits".into(),
+            renewal_cadence: RenewalCadence::Monthly,
+            custom_interval_days: None,
+            next_reset_at: None,
+        })
+        .unwrap();
+
+        db.archive_profile(p1.id, true).unwrap();
+        assert!(db.list_profiles(false).unwrap().is_empty());
+        assert_eq!(db.list_profiles(true).unwrap().len(), 1);
+        assert_eq!(db.get_dashboard_summary().unwrap().profile_count, 0);
+
+        db.delete_profile(p1.id).unwrap();
+        assert!(db.list_profiles(true).unwrap().is_empty());
+        assert!(db.list_credit_entries(None).unwrap().is_empty());
+    }
+
+    #[test]
+    fn credit_entry_validation_usage_clamping_and_reset_semantics() {
+        let db = Database::open_in_memory().unwrap();
+        let profile = db
+            .upsert_profile(ProfileInput {
+                id: None,
+                name: "Main".into(),
+                provider: "Antigravity".into(),
+                category: "".into(),
+                notes: "".into(),
+                icon: None,
+            })
+            .unwrap();
+
+        let empty_label = db
+            .upsert_credit_entry(CreditEntryInput {
+                id: None,
+                profile_id: profile.id,
+                label: "  ".into(),
+                total_limit: 10.0,
+                used_amount: 0.0,
+                unit: "credits".into(),
+                renewal_cadence: RenewalCadence::Daily,
+                custom_interval_days: None,
+                next_reset_at: None,
+            })
+            .unwrap_err();
+        assert!(matches!(empty_label, DbError::Validation(_)));
+
+        let negative_limit = db
+            .upsert_credit_entry(CreditEntryInput {
+                id: None,
+                profile_id: profile.id,
+                label: "Quota".into(),
+                total_limit: -1.0,
+                used_amount: 0.0,
+                unit: "credits".into(),
+                renewal_cadence: RenewalCadence::Daily,
+                custom_interval_days: None,
+                next_reset_at: None,
+            })
+            .unwrap_err();
+        assert!(matches!(negative_limit, DbError::Validation(_)));
+
+        let entry = db
+            .upsert_credit_entry(CreditEntryInput {
+                id: None,
+                profile_id: profile.id,
+                label: "Quota".into(),
+                total_limit: 100.0,
+                used_amount: 10.0,
+                unit: "credits".into(),
+                renewal_cadence: RenewalCadence::OneTime,
+                custom_interval_days: None,
+                next_reset_at: None,
+            })
+            .unwrap();
+        assert!(entry.next_reset_at.is_none());
+
+        // Negative delta beyond current used_amount clamps at 0.0
+        let clamped = db.record_usage(entry.id, -50.0).unwrap();
+        assert_eq!(clamped.used_amount, 0.0);
+
+        let reset = db.mark_reset(entry.id).unwrap();
+        assert_eq!(reset.used_amount, 0.0);
+        assert!(reset.next_reset_at.is_none());
+        assert!(reset.last_reset_at.is_some());
+    }
+
+    #[test]
+    fn notification_lifecycle_and_settings_validation() {
+        let db = Database::open_in_memory().unwrap();
+        let profile = db
+            .upsert_profile(ProfileInput {
+                id: None,
+                name: "Dev".into(),
+                provider: "Claude Code".into(),
+                category: "".into(),
+                notes: "".into(),
+                icon: None,
+            })
+            .unwrap();
+
+        let reset_at = Utc::now() + Duration::minutes(15);
+        let entry = db
+            .upsert_credit_entry(CreditEntryInput {
+                id: None,
+                profile_id: profile.id,
+                label: "Session".into(),
+                total_limit: 100.0,
+                used_amount: 50.0,
+                unit: "credits".into(),
+                renewal_cadence: RenewalCadence::Daily,
+                custom_interval_days: None,
+                next_reset_at: Some(reset_at.to_rfc3339()),
+            })
+            .unwrap();
+
+        let bad_rule = db
+            .upsert_reminder_rule(ReminderRuleInput {
+                id: None,
+                entry_id: entry.id,
+                lead_minutes: -5,
+                enabled: true,
+            })
+            .unwrap_err();
+        assert!(matches!(bad_rule, DbError::Validation(_)));
+
+        let rule = db
+            .upsert_reminder_rule(ReminderRuleInput {
+                id: None,
+                entry_id: entry.id,
+                lead_minutes: 30,
+                enabled: true,
+            })
+            .unwrap();
+        assert_eq!(db.list_reminder_rules(entry.id).unwrap().len(), 1);
+        assert!(db.next_due_reminder_at().unwrap().is_some());
+
+        let fired = db.record_fired_reminders(Utc::now()).unwrap();
+        assert_eq!(fired.len(), 1);
+        assert!(!fired[0].acknowledged);
+        assert!(db.next_due_reminder_at().unwrap().is_none());
+
+        db.acknowledge_notification(fired[0].id).unwrap();
+        let listed = db.list_notifications(10).unwrap();
+        assert_eq!(listed.len(), 1);
+        assert!(listed[0].acknowledged);
+        assert_eq!(listed[0].rule_id, rule.id);
+
+        assert!(matches!(
+            db.acknowledge_notification(99999).unwrap_err(),
+            DbError::NotFound(_)
+        ));
+
+        let bad_settings = db
+            .update_settings(AppSettings {
+                upcoming_window_hours: 0,
+                ..AppSettings::default()
+            })
+            .unwrap_err();
+        assert!(matches!(bad_settings, DbError::Validation(_)));
     }
 }

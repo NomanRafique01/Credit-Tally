@@ -34,6 +34,7 @@ test-results
 .taste-skill
 src-tauri/target
 src-tauri/gen
+installers/
 
 # Environment files; keep examples versioned
 .env

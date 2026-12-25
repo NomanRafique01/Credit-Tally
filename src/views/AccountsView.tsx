@@ -1,22 +1,30 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ACCOUNT_ICONS, AccountIcon } from "../components/AccountIcons";
-import { SearchIcon } from "../components/Icons";
+import { CalendarIcon, ProfilesIcon, SearchIcon } from "../components/Icons";
 import { PlatformIcon } from "../components/PlatformIcon";
-import type {
-  CreditEntry,
-  CreditEntryInput,
-  Profile,
-  ProfileInput,
-  RenewalCadence,
-} from "../lib/ipc";
+import type { CreditEntry, CreditEntryInput, Profile, ProfileInput, RenewalCadence } from "../lib/ipc";
+import {
+  dateToTwelveHourTime,
+  extractTimeFromNotes,
+  formatDateTime12Hr,
+  formatTimeNote,
+  formatTwelveHourTime,
+  HOURS_12,
+  MINUTES_60,
+  to24HourParts,
+  type Meridiem,
+} from "../lib/timeUtils";
 import type { AccountFilter } from "./DashboardView";
 
 type AccountsViewProps = {
   profiles: Profile[];
   entries: CreditEntry[];
   filter: AccountFilter;
+  initialSearch?: string;
+  onSearchChange?: (search: string) => void;
   onFilterChange: (filter: AccountFilter) => void;
   onSaveProfile: (input: ProfileInput) => Promise<Profile>;
+  onDeleteProfile: (profileIds: number[]) => Promise<void>;
   onSaveEntry: (input: CreditEntryInput) => Promise<CreditEntry>;
   onLogUsage: (entryId: number, delta: number) => Promise<CreditEntry>;
   onResetEntry: (entryId: number) => Promise<CreditEntry>;
@@ -26,6 +34,7 @@ type AccountsViewProps = {
 type PlatformEntryDraft = {
   platform: string;
   addedDate: string;
+  addedTime: string;
 };
 
 type ProfileDraft = {
@@ -33,6 +42,9 @@ type ProfileDraft = {
   name: string;
   provider: string;
   addedDate: string;
+  addedHour: string;
+  addedMinute: string;
+  addedMeridiem: Meridiem | "";
   icon: string;
   queuedPlatforms: PlatformEntryDraft[];
 };
@@ -58,6 +70,12 @@ function loadCustomPlatforms(): string[] {
   } catch {
     return [];
   }
+}
+
+function formatIsoToDmy(iso: string): string {
+  const match = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return iso;
+  return `${match[3]}.${match[2]}.${match[1]}`;
 }
 
 function todayDateInput(): string {
@@ -91,6 +109,162 @@ function formatAddedDateLabel(value: string): string {
   return value;
 }
 
+function buildCalendarCells(year: number, month: number) {
+  const firstDayOfWeek = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const daysInPrevMonth = new Date(year, month, 0).getDate();
+  const cells: Array<{ dateStr: string; day: number; outside: boolean }> = [];
+
+  for (let i = firstDayOfWeek - 1; i >= 0; i -= 1) {
+    const d = new Date(year, month - 1, daysInPrevMonth - i);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = d.getDate();
+    cells.push({ dateStr: `${y}-${m}-${String(day).padStart(2, "0")}`, day, outside: true });
+  }
+
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const m = String(month + 1).padStart(2, "0");
+    cells.push({
+      dateStr: `${year}-${m}-${String(day).padStart(2, "0")}`,
+      day,
+      outside: false,
+    });
+  }
+
+  const remaining = (7 - (cells.length % 7)) % 7;
+  for (let day = 1; day <= remaining; day += 1) {
+    const d = new Date(year, month + 1, day);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    cells.push({ dateStr: `${y}-${m}-${String(day).padStart(2, "0")}`, day, outside: true });
+  }
+
+  return cells;
+}
+
+function formatRenewalDateTime(isoOrDate: string): string {
+  if (!isoOrDate) return "Not scheduled";
+  const parsed = new Date(isoOrDate);
+  if (Number.isNaN(parsed.getTime())) return isoOrDate;
+  return formatDateTime12Hr(parsed);
+}
+
+function getPlatformRenewalInfo(profile: Profile, profileEntries: CreditEntry[]) {
+  const entryWithReset = profileEntries.find((e) => e.next_reset_at);
+  const primaryEntry = entryWithReset ?? profileEntries[0] ?? null;
+
+  let targetDate: Date | null = null;
+  if (primaryEntry?.next_reset_at) {
+    const d = new Date(primaryEntry.next_reset_at);
+    if (!Number.isNaN(d.getTime())) targetDate = d;
+  }
+
+  if (!targetDate) {
+    const noteMatch = profile.notes.match(/Added:\s*(\d{4}-\d{2}-\d{2})/);
+    const baseStr = /^\d{4}-\d{2}-\d{2}$/.test(profile.category) ? profile.category : (noteMatch?.[1] ?? "");
+    const created = new Date(profile.created_at);
+    if (baseStr) {
+      const base = new Date(`${baseStr}T00:00:00`);
+      if (!Number.isNaN(base.getTime())) {
+        const savedTime = extractTimeFromNotes(profile.notes);
+        const timeParts = savedTime
+          ? to24HourParts(savedTime.hour, savedTime.minute, savedTime.meridiem)
+          : null;
+        if (timeParts) {
+          base.setHours(timeParts.hours, timeParts.minutes, 0, 0);
+        } else if (!Number.isNaN(created.getTime())) {
+          base.setHours(created.getHours(), created.getMinutes(), 0, 0);
+        }
+        base.setMonth(base.getMonth() + 1);
+        targetDate = base;
+      }
+    } else if (!Number.isNaN(created.getTime())) {
+      const next = new Date(created);
+      next.setMonth(next.getMonth() + 1);
+      targetDate = next;
+    }
+  }
+
+  let progressPct = 65;
+  if (primaryEntry && primaryEntry.total_limit > 0) {
+    const remaining = Math.max(0, primaryEntry.total_limit - primaryEntry.used_amount);
+    progressPct = Math.max(6, Math.min(100, Math.round((remaining / primaryEntry.total_limit) * 100)));
+  } else if (targetDate) {
+    const msLeft = targetDate.getTime() - Date.now();
+    const daysLeft = msLeft / (1000 * 60 * 60 * 24);
+    progressPct = Math.max(8, Math.min(100, Math.round((daysLeft / 30) * 100)));
+  }
+
+  const dateTimeLabel = targetDate ? formatRenewalDateTime(targetDate.toISOString()) : "Not scheduled";
+  return {
+    platform: profile.provider || "General",
+    dateTimeLabel,
+    progressPct,
+  };
+}
+
+const ICON_TONES = [
+  "tone-crimson",
+  "tone-amber",
+  "tone-forest",
+  "tone-plum",
+  "tone-bronze",
+  "tone-teal",
+] as const;
+
+const PLATFORM_TONE_MAP: Record<string, string> = {
+  antigravity: "tone-crimson",
+  cursor: "tone-slate",
+  "claude code": "tone-amber",
+  codex: "tone-forest",
+  kiro: "tone-plum",
+  copilot: "tone-teal",
+  muse: "tone-berry",
+  openai: "tone-forest",
+  anthropic: "tone-amber",
+  aws: "tone-bronze",
+  vercel: "tone-slate",
+  supabase: "tone-teal",
+  cloudflare: "tone-amber",
+  figma: "tone-plum",
+  linear: "tone-berry",
+  github: "tone-slate",
+  netlify: "tone-teal",
+  replit: "tone-amber",
+  midjourney: "tone-plum",
+  windsurf: "tone-teal",
+};
+
+function getAccountToneClass(name: string, icon: string): string {
+  const seed = `${icon}:${name.trim().toLowerCase()}`;
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  return ICON_TONES[hash % ICON_TONES.length];
+}
+
+function getPlatformToneClass(platform: string): string {
+  const key = platform.trim().toLowerCase();
+  if (PLATFORM_TONE_MAP[key]) return PLATFORM_TONE_MAP[key];
+  let hash = 0;
+  for (let i = 0; i < key.length; i += 1) {
+    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  }
+  const all = [
+    "tone-crimson",
+    "tone-amber",
+    "tone-forest",
+    "tone-plum",
+    "tone-bronze",
+    "tone-teal",
+    "tone-berry",
+    "tone-slate",
+  ];
+  return all[hash % all.length];
+}
+
 function pickRandomIconId(): string {
   const idx = Math.floor(Math.random() * ACCOUNT_ICONS.length);
   return ACCOUNT_ICONS[idx]?.id ?? "person";
@@ -113,6 +287,9 @@ const EMPTY_PROFILE_DRAFT: ProfileDraft = {
   name: "",
   provider: "Antigravity",
   addedDate: todayDateInput(),
+  addedHour: "",
+  addedMinute: "",
+  addedMeridiem: "",
   icon: "person",
   queuedPlatforms: [],
 };
@@ -121,13 +298,24 @@ export function AccountsView({
   profiles,
   entries,
   filter,
+  initialSearch = "",
+  onSearchChange,
   onFilterChange,
   onSaveProfile,
+  onDeleteProfile,
   onSaveEntry,
   onLogUsage,
 }: AccountsViewProps) {
   const [selectedProfileId, setSelectedProfileId] = useState<number | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [localSearchQuery, setLocalSearchQuery] = useState(initialSearch);
+  const searchQuery = onSearchChange ? initialSearch : localSearchQuery;
+  const updateSearchQuery = (next: string) => {
+    if (onSearchChange) {
+      onSearchChange(next);
+    } else {
+      setLocalSearchQuery(next);
+    }
+  };
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -135,6 +323,19 @@ export function AccountsView({
   const [profileDraft, setProfileDraft] = useState<ProfileDraft>(EMPTY_PROFILE_DRAFT);
   const [customPlatforms, setCustomPlatforms] = useState<string[]>(() => loadCustomPlatforms());
   const [platformMenuOpen, setPlatformMenuOpen] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [monthMenuOpen, setMonthMenuOpen] = useState(false);
+  const [yearMenuOpen, setYearMenuOpen] = useState(false);
+  const [hourMenuOpen, setHourMenuOpen] = useState(false);
+  const [minuteMenuOpen, setMinuteMenuOpen] = useState(false);
+  const [dateText, setDateText] = useState("");
+  const [dateFormatError, setDateFormatError] = useState<string | null>(null);
+  const [timeError, setTimeError] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [calendarMonth, setCalendarMonth] = useState(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() };
+  });
   const [addingCustomPlatform, setAddingCustomPlatform] = useState(false);
   const [newPlatformName, setNewPlatformName] = useState("");
 
@@ -143,8 +344,36 @@ export function AccountsView({
 
   const [usageTarget, setUsageTarget] = useState<CreditEntry | null>(null);
   const [usageDelta, setUsageDelta] = useState("1");
+  const [pendingDeleteGroup, setPendingDeleteGroup] = useState<{
+    name: string;
+    profileIds: number[];
+    platformCount: number;
+  } | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const modalSheetRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!calendarOpen) {
+      return;
+    }
+    const sheet = modalSheetRef.current;
+    if (sheet && typeof sheet.scrollTo === "function") {
+      sheet.scrollTo({ top: 0 });
+    }
+  }, [calendarOpen]);
+
+  useEffect(() => {
+    if (!hourMenuOpen && !minuteMenuOpen) return;
+    const rafId = window.requestAnimationFrame(() => {
+      const sheet = modalSheetRef.current;
+      if (sheet && typeof sheet.scrollTo === "function") {
+        sheet.scrollTo({ top: sheet.scrollHeight, behavior: "smooth" });
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [hourMenuOpen, minuteMenuOpen]);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -152,7 +381,19 @@ export function AccountsView({
         event.preventDefault();
         searchInputRef.current?.focus();
       } else if (event.key === "Escape") {
+        if (calendarOpen) {
+          setMonthMenuOpen(false);
+          setYearMenuOpen(false);
+          setCalendarOpen(false);
+          return;
+        }
         setPlatformMenuOpen(false);
+        setMonthMenuOpen(false);
+        setYearMenuOpen(false);
+        setCalendarOpen(false);
+        setHourMenuOpen(false);
+        setMinuteMenuOpen(false);
+        setSelectedProfileId(null);
         setProfileModalOpen(false);
         setEntryModalOpen(false);
         setUsageTarget(null);
@@ -161,7 +402,7 @@ export function AccountsView({
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  }, [calendarOpen]);
 
   const entriesByProfile = useMemo(() => {
     const map = new Map<number, CreditEntry[]>();
@@ -176,12 +417,6 @@ export function AccountsView({
   const filteredProfiles = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     return profiles.filter((p) => {
-      if (filter === "active" && p.archived) return false;
-      if (filter === "inactive" && !p.archived) return false;
-      if (filter === "renewed") {
-        const pEntries = entriesByProfile.get(p.id) ?? [];
-        if (!pEntries.some((e) => e.last_reset_at !== null)) return false;
-      }
       if (!query) return true;
       return (
         p.name.toLowerCase().includes(query) ||
@@ -189,7 +424,7 @@ export function AccountsView({
         p.category.toLowerCase().includes(query)
       );
     });
-  }, [profiles, entriesByProfile, filter, searchQuery]);
+  }, [profiles, searchQuery]);
 
   const groupedProfiles = useMemo(() => {
     const groups = new Map<
@@ -199,6 +434,7 @@ export function AccountsView({
         primary: Profile;
         platforms: string[];
         profileIds: number[];
+        rows: Profile[];
       }
     >();
     for (const profile of filteredProfiles) {
@@ -206,6 +442,7 @@ export function AccountsView({
       const existing = groups.get(key);
       if (existing) {
         existing.profileIds.push(profile.id);
+        existing.rows.push(profile);
         if (profile.provider.trim() && !existing.platforms.includes(profile.provider.trim())) {
           existing.platforms.push(profile.provider.trim());
         }
@@ -215,11 +452,46 @@ export function AccountsView({
           primary: profile,
           platforms: profile.provider.trim() ? [profile.provider.trim()] : [],
           profileIds: [profile.id],
+          rows: [profile],
         });
       }
     }
-    return Array.from(groups.values());
-  }, [filteredProfiles]);
+
+    const enriched = Array.from(groups.values()).map((group) => {
+      const renewedPlatforms = new Set<string>();
+      for (const row of group.rows) {
+        const platform = row.provider.trim();
+        if (!platform) continue;
+        const rowEntries = entriesByProfile.get(row.id) ?? [];
+        if (rowEntries.some((e) => e.last_reset_at !== null)) {
+          renewedPlatforms.add(platform);
+        }
+      }
+
+      const allRenewed = group.platforms.length > 0 && renewedPlatforms.size === group.platforms.length;
+      const someRenewed = renewedPlatforms.size > 0 && !allRenewed;
+
+      return {
+        ...group,
+        renewedPlatforms,
+        allRenewed,
+        someRenewed,
+      };
+    });
+
+    if (filter === "pending" || filter === "active" || filter === "inactive") {
+      return enriched.filter((g) => !g.allRenewed);
+    }
+    if (filter === "renewed") {
+      return enriched.filter((g) => g.allRenewed);
+    }
+    return enriched;
+  }, [entriesByProfile, filteredProfiles, filter]);
+
+  const selectedGroup = useMemo(() => {
+    if (selectedProfileId === null) return null;
+    return groupedProfiles.find((g) => g.profileIds.includes(selectedProfileId)) ?? null;
+  }, [groupedProfiles, selectedProfileId]);
 
   const availablePlatforms = useMemo(() => {
     const set = new Set<string>(PRESET_PLATFORMS);
@@ -235,11 +507,26 @@ export function AccountsView({
   function openNewProfile() {
     setFormError(null);
     setPlatformMenuOpen(false);
+    setMonthMenuOpen(false);
+    setYearMenuOpen(false);
+    setCalendarOpen(false);
+    setHourMenuOpen(false);
+    setMinuteMenuOpen(false);
+    setDateFormatError(null);
+    setTimeError(null);
+    setNameError(null);
     setAddingCustomPlatform(false);
     setNewPlatformName("");
+    const today = todayDateInput();
+    const now = new Date();
+    setDateText("");
+    setCalendarMonth({ year: now.getFullYear(), month: now.getMonth() });
     setProfileDraft({
       ...EMPTY_PROFILE_DRAFT,
-      addedDate: todayDateInput(),
+      addedDate: today,
+      addedHour: "",
+      addedMinute: "",
+      addedMeridiem: "",
       icon: pickRandomIconId(),
       queuedPlatforms: [],
     });
@@ -249,19 +536,63 @@ export function AccountsView({
   function openEditProfile(profile: Profile) {
     setFormError(null);
     setPlatformMenuOpen(false);
+    setMonthMenuOpen(false);
+    setYearMenuOpen(false);
+    setCalendarOpen(false);
+    setHourMenuOpen(false);
+    setMinuteMenuOpen(false);
+    setDateFormatError(null);
+    setTimeError(null);
+    setNameError(null);
     setAddingCustomPlatform(false);
     setNewPlatformName("");
+    const resolvedDate = /^\d{4}-\d{2}-\d{2}$/.test(profile.category) ? profile.category : todayDateInput();
+    setDateText(formatIsoToDmy(resolvedDate));
+    const parsed = new Date(`${resolvedDate}T00:00:00`);
+    if (!Number.isNaN(parsed.getTime())) {
+      setCalendarMonth({ year: parsed.getFullYear(), month: parsed.getMonth() });
+    }
+    const existingTime =
+      extractTimeFromNotes(profile.notes) ?? dateToTwelveHourTime(new Date(profile.created_at));
     setProfileDraft({
       id: profile.id,
       name: profile.name,
       provider: profile.provider || PRESET_PLATFORMS[0],
-      addedDate: /^\d{4}-\d{2}-\d{2}$/.test(profile.category)
-        ? profile.category
-        : todayDateInput(),
+      addedDate: resolvedDate,
+      addedHour: existingTime?.hour ?? "",
+      addedMinute: existingTime?.minute ?? "",
+      addedMeridiem: existingTime?.meridiem ?? "",
       icon: profile.icon || pickRandomIconId(),
       queuedPlatforms: [],
     });
     setProfileModalOpen(true);
+  }
+
+  function handleManualDateChange(raw: string) {
+    setDateText(raw);
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      setDateFormatError(null);
+      setProfileDraft((prev) => ({ ...prev, addedDate: todayDateInput() }));
+      return;
+    }
+    const match = trimmed.match(/^(\d{2})[.\-/](\d{2})[.\-/](\d{4})$/);
+    if (!match) {
+      setDateFormatError("Use DD.MM.YYYY (e.g. 24.12.2026)");
+      return;
+    }
+    const d = Number(match[1]);
+    const m = Number(match[2]) - 1;
+    const y = Number(match[3]);
+    const parsed = new Date(y, m, d);
+    if (parsed.getFullYear() !== y || parsed.getMonth() !== m || parsed.getDate() !== d) {
+      setDateFormatError("Invalid calendar date — check day/month");
+      return;
+    }
+    const iso = `${match[3]}-${match[2]}-${match[1]}`;
+    setDateFormatError(null);
+    setProfileDraft((prev) => ({ ...prev, addedDate: iso }));
+    setCalendarMonth({ year: y, month: m });
   }
 
   function registerCustomPlatform(name: string) {
@@ -293,7 +624,17 @@ export function AccountsView({
         ? registerCustomPlatform(newPlatformName)
         : profileDraft.provider;
     if (!currentPlatform) return;
+    if (!profileDraft.addedHour || !profileDraft.addedMinute || !profileDraft.addedMeridiem) {
+      setTimeError("Please select a time (hour, minute, and AM/PM).");
+      return;
+    }
+    setTimeError(null);
     const currentDate = profileDraft.addedDate || todayDateInput();
+    const currentTime = formatTwelveHourTime(
+      profileDraft.addedHour,
+      profileDraft.addedMinute,
+      profileDraft.addedMeridiem,
+    );
     setProfileDraft((prev) => {
       const alreadyQueued = prev.queuedPlatforms.some(
         (item) => item.platform === currentPlatform && item.addedDate === currentDate,
@@ -303,11 +644,13 @@ export function AccountsView({
         ...prev,
         queuedPlatforms: [
           ...prev.queuedPlatforms,
-          { platform: currentPlatform, addedDate: currentDate },
+          { platform: currentPlatform, addedDate: currentDate, addedTime: currentTime },
         ],
         addedDate: todayDateInput(),
       };
     });
+    setDateText("");
+    setDateFormatError(null);
     setNewPlatformName("");
     setAddingCustomPlatform(false);
     setPlatformMenuOpen(false);
@@ -320,8 +663,72 @@ export function AccountsView({
     }));
   }
 
+  function buildScheduledResetIso(dateStr: string, timeLabel: string): string | null {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+    const base = new Date(`${dateStr}T00:00:00`);
+    if (Number.isNaN(base.getTime())) return null;
+    const timeMatch = timeLabel.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+    if (timeMatch) {
+      const parts = to24HourParts(timeMatch[1], timeMatch[2], timeMatch[3].toUpperCase() as Meridiem);
+      if (parts) {
+        base.setHours(parts.hours, parts.minutes, 0, 0);
+      }
+    }
+    return base.toISOString();
+  }
+
+  async function syncProfileScheduleEntry(
+    profileId: number,
+    platformLabel: string,
+    dateStr: string,
+    timeLabel: string,
+  ) {
+    const nextResetIso = buildScheduledResetIso(dateStr, timeLabel);
+    if (!nextResetIso) return;
+    const existing = (entriesByProfile.get(profileId) ?? [])[0];
+    await onSaveEntry({
+      id: existing?.id ?? null,
+      profile_id: profileId,
+      label: existing?.label ?? (platformLabel || "Monthly"),
+      total_limit: existing?.total_limit ?? 100,
+      used_amount: existing?.used_amount ?? 0,
+      unit: existing?.unit ?? "credits",
+      renewal_cadence: existing?.renewal_cadence ?? "monthly",
+      custom_interval_days: existing?.custom_interval_days ?? null,
+      next_reset_at: nextResetIso,
+    });
+  }
+
   async function handleProfileSubmit(event: FormEvent) {
     event.preventDefault();
+    let hasError = false;
+    if (!profileDraft.name.trim()) {
+      setNameError("Please enter an account name.");
+      hasError = true;
+    }
+    if (dateFormatError) {
+      hasError = true;
+    }
+    if (!profileDraft.addedHour || !profileDraft.addedMinute || !profileDraft.addedMeridiem) {
+      setTimeError("Please select a time (hour, minute, and AM/PM).");
+      hasError = true;
+    }
+    if (hasError) {
+      return;
+    }
+    const resolvedMeridiem = profileDraft.addedMeridiem as Meridiem;
+    const currentTimeNote = formatTimeNote({
+      hour: profileDraft.addedHour,
+      minute: profileDraft.addedMinute,
+      meridiem: resolvedMeridiem,
+    });
+    const currentTimeLabel = formatTwelveHourTime(
+      profileDraft.addedHour,
+      profileDraft.addedMinute,
+      resolvedMeridiem,
+    );
+    setNameError(null);
+    setTimeError(null);
     setBusy(true);
     setFormError(null);
     const currentPlatform =
@@ -332,23 +739,30 @@ export function AccountsView({
 
     try {
       if (profileDraft.id !== null) {
-        await onSaveProfile({
+        const saved = await onSaveProfile({
           id: profileDraft.id,
           name: profileDraft.name,
           provider: currentPlatform,
           category: currentDate,
-          notes: "",
+          notes: currentTimeNote,
           icon: profileDraft.icon || pickRandomIconId(),
         });
+        await syncProfileScheduleEntry(saved.id, currentPlatform, currentDate, currentTimeLabel);
         for (const extra of profileDraft.queuedPlatforms) {
-          await onSaveProfile({
+          const extraSaved = await onSaveProfile({
             id: null,
             name: profileDraft.name,
             provider: extra.platform,
             category: extra.addedDate,
-            notes: "",
+            notes: extra.addedTime ? `Time: ${extra.addedTime}` : currentTimeNote,
             icon: pickRandomIconId(),
           });
+          await syncProfileScheduleEntry(
+            extraSaved.id,
+            extra.platform,
+            extra.addedDate,
+            extra.addedTime || currentTimeLabel,
+          );
         }
       } else {
         const toCreate: PlatformEntryDraft[] = [...profileDraft.queuedPlatforms];
@@ -356,17 +770,27 @@ export function AccountsView({
           (item) => item.platform === currentPlatform && item.addedDate === currentDate,
         );
         if (!hasCurrent && currentPlatform) {
-          toCreate.push({ platform: currentPlatform, addedDate: currentDate });
+          toCreate.push({
+            platform: currentPlatform,
+            addedDate: currentDate,
+            addedTime: currentTimeLabel,
+          });
         }
         for (const item of toCreate) {
-          await onSaveProfile({
+          const saved = await onSaveProfile({
             id: null,
             name: profileDraft.name,
             provider: item.platform,
             category: item.addedDate,
-            notes: "",
+            notes: item.addedTime ? `Time: ${item.addedTime}` : currentTimeNote,
             icon: pickRandomIconId(),
           });
+          await syncProfileScheduleEntry(
+            saved.id,
+            item.platform,
+            item.addedDate,
+            item.addedTime || currentTimeLabel,
+          );
         }
       }
       setProfileModalOpen(false);
@@ -391,7 +815,7 @@ export function AccountsView({
     setFormError(null);
     try {
       const nextResetIso = entryDraft.next_reset_at
-        ? new Date(`${entryDraft.next_reset_at}T00:00:00.000Z`).toISOString()
+        ? new Date(`${entryDraft.next_reset_at}T00:00:00`).toISOString()
         : null;
       await onSaveEntry({
         id: entryDraft.id,
@@ -439,28 +863,30 @@ export function AccountsView({
     <div className="accounts-view">
       <header className="view-header">
         <div>
-          <h1 className="view-title">Profiles</h1>
+          <h1 className="view-title">Accounts</h1>
           <p className="view-subtitle">
-            Manage personal profiles, track remaining credits, and log renewals.
+            Manage personal accounts, track remaining credits, and log renewals.
           </p>
         </div>
         <div className="view-actions">
-          <label className="accounts-search" aria-label="Filter profiles or credit entries">
+          <div className="accounts-search">
             <SearchIcon className="accounts-search-icon" width={15} height={15} />
             <input
               ref={searchInputRef}
               type="search"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filter profiles…"
-              aria-label="Filter profiles or credit entries"
+              onChange={(e) => {
+                updateSearchQuery(e.target.value);
+              }}
+              placeholder="Filter accounts…"
+              aria-label="Filter accounts or credit entries"
             />
             {searchQuery ? (
               <button
                 type="button"
                 className="accounts-search-clear"
                 onClick={() => {
-                  setSearchQuery("");
+                  updateSearchQuery("");
                   searchInputRef.current?.focus();
                 }}
                 aria-label="Clear filter"
@@ -472,293 +898,859 @@ export function AccountsView({
                 Ctrl+K
               </kbd>
             )}
-          </label>
+          </div>
           <button type="button" className="btn-secondary" onClick={openNewProfile}>
-            + New Profile
+            + Add Account
           </button>
         </div>
       </header>
 
       <div className="toolbar-row">
-        <div className="filter-group" role="tablist" aria-label="Account status filter">
-          {(["all", "active", "inactive", "renewed"] as const).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              role="tab"
-              aria-selected={filter === tab}
-              className={`filter-tab${filter === tab ? " is-active" : ""}`}
-              onClick={() => onFilterChange(tab)}
-            >
-              {tab === "all"
-                ? "All"
-                : tab === "active"
-                  ? "Active"
-                  : tab === "inactive"
-                    ? "Archived"
-                    : "Renewed"}
-            </button>
-          ))}
+        <div className="filter-group" role="tablist" aria-label="Account renewal filter">
+          {(["all", "pending", "renewed"] as const).map((tab) => {
+            const isSelected =
+              tab === "pending"
+                ? filter === "pending" || filter === "active" || filter === "inactive"
+                : filter === tab;
+            return (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                className={`filter-tab${isSelected ? " is-active" : ""}`}
+                onClick={() => onFilterChange(tab)}
+              >
+                {tab === "all" ? "All" : tab === "pending" ? "Pending" : "Renewed"}
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {profiles.length === 0 ? (
-        <section className="empty-state-card">
-          <h2>No profiles yet</h2>
+        <section className="profiles-empty-state" aria-label="No accounts">
+          <div className="profiles-empty-icon" aria-hidden="true">
+            <ProfilesIcon width={24} height={24} />
+          </div>
+          <h2>No accounts yet</h2>
           <p>
-            Create your first profile (for example OpenAI, Cursor, or AWS) to start tracking credit
-            limits and renewal dates.
+            Click Add Account to create your first account and start tracking platform credits and renewals.
           </p>
           <button type="button" className="btn-primary" onClick={openNewProfile}>
-            Add your first profile
+            + Add Account
           </button>
+        </section>
+      ) : groupedProfiles.length === 0 ? (
+        <section className="profiles-empty-state" aria-label="No matching accounts">
+          <div className="profiles-empty-icon" aria-hidden="true">
+            <SearchIcon width={22} height={22} />
+          </div>
+          <h2>No matching accounts</h2>
+          <p>
+            {searchQuery.trim()
+              ? `No accounts matched "${searchQuery.trim()}" in this view.`
+              : "No accounts match the selected filter."}
+          </p>
+          <div className="profiles-empty-actions">
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => {
+                updateSearchQuery("");
+                onFilterChange("all");
+              }}
+            >
+              Clear Filters
+            </button>
+            <button type="button" className="btn-primary" onClick={openNewProfile}>
+              + Add Account
+            </button>
+          </div>
         </section>
       ) : (
         <div className="accounts-stack">
-          <section className="accounts-cards-section" aria-label="Profiles">
+          <section className="accounts-cards-section" aria-label="Accounts">
             <div className="panel-heading">
-              <h2>Profiles ({groupedProfiles.length})</h2>
+              <h2>Accounts ({groupedProfiles.length})</h2>
             </div>
 
             <div className="account-cards-grid">
-              {groupedProfiles.map(({ key, primary, platforms, profileIds }) => {
-                const isSelected =
-                  selectedProfileId !== null && profileIds.includes(selectedProfileId);
+              {groupedProfiles.map(
+                ({ key, primary, platforms, profileIds, renewedPlatforms, allRenewed, someRenewed }) => {
+                  const isSelected = selectedProfileId !== null && profileIds.includes(selectedProfileId);
 
-                return (
-                  <article
-                    key={key}
-                    className={`account-card${isSelected ? " is-selected" : ""}${
-                      primary.archived ? " is-archived" : ""
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      className="account-card-main"
-                      onClick={() =>
-                        setSelectedProfileId((prev) =>
-                          prev !== null && profileIds.includes(prev) ? null : primary.id,
-                        )
-                      }
-                    >
+                  return (
+                    <article key={key} className={`account-card${isSelected ? " is-selected" : ""}`}>
                       <div className="account-card-header">
-                        <span className="account-card-icon" aria-hidden="true">
-                          <AccountIcon name={primary.icon} width={22} height={22} />
-                        </span>
-                        <div className="account-card-identity">
-                          <strong className="account-card-name">{primary.name}</strong>
-                        </div>
-                        <span
-                          className={`status-tag ${
-                            primary.archived ? "status-warning" : "status-ok"
-                          }`}
-                        >
-                          {primary.archived ? "Archived" : "Active"}
-                        </span>
-                      </div>
-
-                      {platforms.length > 0 ? (
-                        <div className="card-platforms-list" aria-label="Platforms">
-                          {platforms.map((platform) => (
-                            <span key={platform} className="card-platform-pill">
-                              <PlatformIcon platform={platform} width={14} height={14} />
-                              <span>{platform}</span>
-                            </span>
-                          ))}
-                        </div>
-                      ) : null}
-                    </button>
-
-                    <div className="account-card-footer">
-                      <div className="account-card-actions">
                         <button
                           type="button"
-                          className="inline-action-btn"
+                          className="account-card-header-toggle"
+                          aria-expanded={isSelected}
+                          onClick={() =>
+                            setSelectedProfileId((prev) =>
+                              prev !== null && profileIds.includes(prev) ? null : primary.id,
+                            )
+                          }
+                        >
+                          <span
+                            className={`account-card-icon ${getAccountToneClass(primary.name, primary.icon)}`}
+                            aria-hidden="true"
+                          >
+                            <AccountIcon name={primary.icon} width={22} height={22} />
+                          </span>
+                          <span className="account-card-identity">
+                            <strong className="account-card-name">{primary.name}</strong>
+                          </span>
+                        </button>
+
+                        <div className="account-card-header-actions">
+                          <span
+                            className={`status-tag ${
+                              allRenewed ? "status-ok" : someRenewed ? "status-warning" : "status-pending"
+                            }`}
+                          >
+                            {allRenewed
+                              ? "Renewed"
+                              : someRenewed
+                                ? `${renewedPlatforms.size}/${platforms.length} Renewed`
+                                : "Pending"}
+                          </span>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        className="account-card-body-btn"
+                        aria-expanded={isSelected}
+                        onClick={() =>
+                          setSelectedProfileId((prev) =>
+                            prev !== null && profileIds.includes(prev) ? null : primary.id,
+                          )
+                        }
+                      >
+                        {platforms.length > 0 ? (
+                          <div className="card-platforms-list" aria-label="Platforms">
+                            {platforms.map((platform) => {
+                              const isPlatformRenewed = renewedPlatforms.has(platform);
+                              return (
+                                <span
+                                  key={platform}
+                                  className={`card-platform-pill ${getPlatformToneClass(platform)}${
+                                    isPlatformRenewed ? " is-renewed" : ""
+                                  }`}
+                                >
+                                  <PlatformIcon platform={platform} width={14} height={14} />
+                                  <span>{platform}</span>
+                                  {isPlatformRenewed ? (
+                                    <svg
+                                      className="platform-renewed-check"
+                                      width="11"
+                                      height="11"
+                                      viewBox="0 0 12 12"
+                                      aria-label="Renewed"
+                                    >
+                                      <polyline
+                                        points="2.5 6.5 5 9 9.5 3.5"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="1.75"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                      />
+                                    </svg>
+                                  ) : null}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <span className="account-card-empty-hint">Click to view renewals</span>
+                        )}
+                      </button>
+
+                      <div className="account-card-footer">
+                        <button
+                          type="button"
+                          className="account-card-edit-btn"
                           onClick={() => openEditProfile(primary)}
                         >
                           Edit
                         </button>
+                        <button
+                          type="button"
+                          className="account-card-delete-btn"
+                          onClick={() =>
+                            setPendingDeleteGroup({
+                              name: primary.name,
+                              profileIds,
+                              platformCount: platforms.length,
+                            })
+                          }
+                        >
+                          Delete
+                        </button>
                       </div>
-                    </div>
-                  </article>
-                );
-              })}
+                    </article>
+                  );
+                },
+              )}
             </div>
           </section>
-
         </div>
       )}
+
+      {selectedGroup ? (
+        <div className="modal-backdrop" role="presentation" onClick={() => setSelectedProfileId(null)}>
+          <div
+            className="modal-sheet renewal-detail-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="renewal-detail-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="renewal-detail-header">
+              <div className="renewal-detail-identity">
+                <span
+                  className={`account-card-icon ${getAccountToneClass(
+                    selectedGroup.primary.name,
+                    selectedGroup.primary.icon,
+                  )}`}
+                  aria-hidden="true"
+                >
+                  <AccountIcon name={selectedGroup.primary.icon} width={22} height={22} />
+                </span>
+                <div>
+                  <h2 id="renewal-detail-title" className="renewal-detail-name">
+                    {selectedGroup.primary.name}
+                  </h2>
+                  <span className="renewal-detail-subtitle">
+                    {selectedGroup.rows.length} {selectedGroup.rows.length === 1 ? "platform" : "platforms"}{" "}
+                    tracked
+                  </span>
+                </div>
+              </div>
+
+              <div className="account-card-header-actions">
+                <span
+                  className={`status-tag ${
+                    selectedGroup.allRenewed
+                      ? "status-ok"
+                      : selectedGroup.someRenewed
+                        ? "status-warning"
+                        : "status-pending"
+                  }`}
+                >
+                  {selectedGroup.allRenewed
+                    ? "Renewed"
+                    : selectedGroup.someRenewed
+                      ? `${selectedGroup.renewedPlatforms.size}/${selectedGroup.platforms.length} Renewed`
+                      : "Pending"}
+                </span>
+                <button
+                  type="button"
+                  className="account-card-edit-btn"
+                  onClick={() => {
+                    const target = selectedGroup.primary;
+                    setSelectedProfileId(null);
+                    openEditProfile(target);
+                  }}
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  className="renewal-detail-close"
+                  aria-label="Close renewals"
+                  onClick={() => setSelectedProfileId(null)}
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+
+            <div className="account-renewal-panel renewal-detail-panel">
+              <div className="account-renewal-panel-title">Platform Renewals</div>
+              <ul className="account-renewal-list">
+                {selectedGroup.rows.map((row) => {
+                  const info = getPlatformRenewalInfo(row, entriesByProfile.get(row.id) ?? []);
+                  return (
+                    <li key={row.id} className="account-renewal-item">
+                      <div className="account-renewal-row-top">
+                        <span className="account-renewal-platform">
+                          <PlatformIcon platform={info.platform} width={14} height={14} />
+                          <span>{info.platform}</span>
+                        </span>
+                        <time className="account-renewal-time">{info.dateTimeLabel}</time>
+                      </div>
+                      <div className="account-renewal-bar-track" aria-hidden="true">
+                        <div className="account-renewal-bar-fill" style={{ width: `${info.progressPct}%` }} />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {profileModalOpen ? (
         <div className="modal-backdrop" role="presentation" onClick={() => setProfileModalOpen(false)}>
           <div
-            className="modal-sheet"
+            ref={modalSheetRef}
+            className="modal-sheet modal-sheet--account"
             role="dialog"
             aria-modal="true"
             aria-labelledby="profile-modal-title"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 id="profile-modal-title">
-              {profileDraft.id ? "Edit Profile" : "New Profile"}
-            </h2>
-            {formError ? <p className="form-error">{formError}</p> : null}
-            <form className="modal-form" onSubmit={handleProfileSubmit}>
-              <label>
-                <span>Account Name</span>
-                <input
-                  required
-                  autoFocus
-                  value={profileDraft.name}
-                  onChange={(e) => setProfileDraft({ ...profileDraft, name: e.target.value })}
-                  placeholder="e.g. Noman Personal"
-                />
-              </label>
-
-              <div className="platform-field-group">
-                <div className="platform-field-header">
-                  <span>Platform</span>
-                  <div className="platform-header-actions">
-                    <button
-                      type="button"
-                      className="text-link-btn"
-                      onClick={() => {
-                        setPlatformMenuOpen(false);
-                        setAddingCustomPlatform((prev) => !prev);
-                      }}
-                    >
-                      {addingCustomPlatform ? "Back to list" : "+ Custom"}
-                    </button>
-                    <button
-                      type="button"
-                      className="add-platform-pill-btn"
-                      onClick={handleQueueCurrentPlatform}
-                    >
-                      + Add Platform
-                    </button>
-                  </div>
-                </div>
-
-                {addingCustomPlatform ? (
-                  <div className="platform-custom-row">
-                    <input
-                      value={newPlatformName}
-                      onChange={(e) => setNewPlatformName(e.target.value)}
-                      placeholder="Enter custom platform name"
-                    />
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      onClick={handleAddCustomPlatform}
-                    >
-                      Save
-                    </button>
-                  </div>
-                ) : (
-                  <div className="themed-select-wrap">
-                    <button
-                      type="button"
-                      className={`themed-select-trigger${platformMenuOpen ? " is-open" : ""}`}
-                      aria-haspopup="listbox"
-                      aria-expanded={platformMenuOpen}
-                      onClick={() => setPlatformMenuOpen((prev) => !prev)}
-                    >
-                      <span>
-                        <span className="platform-inline-label">
-                          <PlatformIcon platform={profileDraft.provider} width={15} height={15} />
-                          <span>{profileDraft.provider}</span>
-                        </span>
-                      </span>
-                      <span className="themed-select-caret" aria-hidden="true">
-                        ▾
-                      </span>
-                    </button>
-                    {platformMenuOpen ? (
-                      <ul
-                        className="themed-select-menu"
-                        role="listbox"
-                        aria-label="Available platforms"
-                      >
-                        {availablePlatforms.map((platform) => {
-                          const isSelected = profileDraft.provider === platform;
-                          return (
-                            <li key={platform} role="option" aria-selected={isSelected}>
-                              <button
-                                type="button"
-                                className={`themed-select-option${isSelected ? " is-selected" : ""}`}
-                                onClick={() => {
-                                  setProfileDraft({ ...profileDraft, provider: platform });
-                                  setPlatformMenuOpen(false);
-                                }}
-                              >
-                                <span className="platform-inline-label">
-                                  <PlatformIcon platform={platform} width={15} height={15} />
-                                  <span>{platform}</span>
-                                </span>
-                                {isSelected ? <span className="option-check">✓</span> : null}
-                              </button>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    ) : null}
-                  </div>
-                )}
-              </div>
-
-              <label>
-                <span>Date &amp; Day Added</span>
-                <div className="date-day-row">
-                  <input
-                    type="date"
-                    value={profileDraft.addedDate}
-                    onChange={(e) =>
-                      setProfileDraft({ ...profileDraft, addedDate: e.target.value })
-                    }
-                  />
-                  <span className="day-badge">
+            {calendarOpen ? (
+              <div className="modal-calendar-view" role="region" aria-label="Choose date">
+                <div className="modal-calendar-topbar">
+                  <button
+                    type="button"
+                    className="add-platform-pill-btn is-secondary-pill"
+                    onClick={() => {
+                      setMonthMenuOpen(false);
+                      setYearMenuOpen(false);
+                      setCalendarOpen(false);
+                    }}
+                  >
+                    ← Back
+                  </button>
+                  <h2 id="profile-modal-title" className="modal-calendar-title">
+                    Select Date
+                  </h2>
+                  <span className="day-badge modal-calendar-day-pill">
                     {formatDayName(profileDraft.addedDate) || "Today"}
                   </span>
                 </div>
-              </label>
 
-              {profileDraft.queuedPlatforms.length > 0 ? (
-                <div className="queued-platforms-box">
-                  <span className="queued-platforms-title">
-                    Added Platforms ({profileDraft.queuedPlatforms.length})
-                  </span>
-                  <ul className="queued-platforms-list">
-                    {profileDraft.queuedPlatforms.map((item, idx) => (
-                      <li key={`${item.platform}-${item.addedDate}`} className="queued-platform-item">
-                        <span className="queued-platform-info">
-                          <strong>{item.platform}</strong>
-                          <span>{formatAddedDateLabel(item.addedDate)}</span>
-                        </span>
+                <div className="themed-calendar-popover modal-calendar-body">
+                  <div className="themed-calendar-header">
+                    <button
+                      type="button"
+                      className="themed-calendar-nav"
+                      aria-label="Previous month"
+                      onClick={() =>
+                        setCalendarMonth((prev) =>
+                          prev.month === 0
+                            ? { year: prev.year - 1, month: 11 }
+                            : { year: prev.year, month: prev.month - 1 },
+                        )
+                      }
+                    >
+                      ‹
+                    </button>
+
+                    <div className="themed-calendar-selectors">
+                      <div className="themed-calendar-dropdown-wrap">
                         <button
                           type="button"
-                          className="queued-platform-remove"
-                          aria-label={`Remove ${item.platform}`}
-                          onClick={() => handleRemoveQueuedPlatform(idx)}
+                          className={`themed-calendar-select-btn${monthMenuOpen ? " is-open" : ""}`}
+                          aria-haspopup="listbox"
+                          aria-expanded={monthMenuOpen}
+                          onClick={() => {
+                            setYearMenuOpen(false);
+                            setMonthMenuOpen((prev) => !prev);
+                          }}
                         >
-                          ×
+                          <span>
+                            {new Date(2026, calendarMonth.month, 1).toLocaleDateString(undefined, {
+                              month: "short",
+                            })}
+                          </span>
+                          <span className="themed-select-caret" aria-hidden="true">
+                            ▾
+                          </span>
                         </button>
-                      </li>
-                    ))}
-                  </ul>
+                        {monthMenuOpen ? (
+                          <ul
+                            className="themed-calendar-dropdown-menu"
+                            role="listbox"
+                            aria-label="Select month"
+                          >
+                            {Array.from({ length: 12 }, (_, m) => {
+                              const isSelected = calendarMonth.month === m;
+                              return (
+                                <li key={m} role="option" aria-selected={isSelected}>
+                                  <button
+                                    type="button"
+                                    className={`themed-calendar-dropdown-item${
+                                      isSelected ? " is-selected" : ""
+                                    }`}
+                                    onClick={() => {
+                                      setCalendarMonth((prev) => ({ ...prev, month: m }));
+                                      setMonthMenuOpen(false);
+                                    }}
+                                  >
+                                    {new Date(2026, m, 1).toLocaleDateString(undefined, {
+                                      month: "long",
+                                    })}
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        ) : null}
+                      </div>
+
+                      <div className="themed-calendar-dropdown-wrap">
+                        <button
+                          type="button"
+                          className={`themed-calendar-select-btn${yearMenuOpen ? " is-open" : ""}`}
+                          aria-haspopup="listbox"
+                          aria-expanded={yearMenuOpen}
+                          onClick={() => {
+                            setMonthMenuOpen(false);
+                            setYearMenuOpen((prev) => !prev);
+                          }}
+                        >
+                          <span>{calendarMonth.year}</span>
+                          <span className="themed-select-caret" aria-hidden="true">
+                            ▾
+                          </span>
+                        </button>
+                        {yearMenuOpen ? (
+                          <ul
+                            className="themed-calendar-dropdown-menu is-year-menu"
+                            role="listbox"
+                            aria-label="Select year"
+                          >
+                            {Array.from({ length: 11 }, (_, idx) => {
+                              const yr = new Date().getFullYear() - 5 + idx;
+                              const isSelected = calendarMonth.year === yr;
+                              return (
+                                <li key={yr} role="option" aria-selected={isSelected}>
+                                  <button
+                                    type="button"
+                                    className={`themed-calendar-dropdown-item${
+                                      isSelected ? " is-selected" : ""
+                                    }`}
+                                    onClick={() => {
+                                      setCalendarMonth((prev) => ({ ...prev, year: yr }));
+                                      setYearMenuOpen(false);
+                                    }}
+                                  >
+                                    {yr}
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="themed-calendar-nav"
+                      aria-label="Next month"
+                      onClick={() =>
+                        setCalendarMonth((prev) =>
+                          prev.month === 11
+                            ? { year: prev.year + 1, month: 0 }
+                            : { year: prev.year, month: prev.month + 1 },
+                        )
+                      }
+                    >
+                      ›
+                    </button>
+                  </div>
+
+                  <div className="themed-calendar-weekdays" aria-hidden="true">
+                    <span>Su</span>
+                    <span>Mo</span>
+                    <span>Tu</span>
+                    <span>We</span>
+                    <span>Th</span>
+                    <span>Fr</span>
+                    <span>Sa</span>
+                  </div>
+
+                  <div className="themed-calendar-grid">
+                    {buildCalendarCells(calendarMonth.year, calendarMonth.month).map((cell) => {
+                      const isSelected = profileDraft.addedDate === cell.dateStr;
+                      const isToday = todayDateInput() === cell.dateStr;
+                      return (
+                        <button
+                          key={cell.dateStr}
+                          type="button"
+                          className={`themed-calendar-day${isSelected ? " is-selected" : ""}${
+                            isToday ? " is-today" : ""
+                          }${cell.outside ? " is-outside" : ""}`}
+                          onClick={() => {
+                            setProfileDraft({ ...profileDraft, addedDate: cell.dateStr });
+                            setDateText(formatIsoToDmy(cell.dateStr));
+                            setDateFormatError(null);
+                            setMonthMenuOpen(false);
+                            setYearMenuOpen(false);
+                            setCalendarOpen(false);
+                          }}
+                        >
+                          {cell.day}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="themed-calendar-footer">
+                    <button
+                      type="button"
+                      className="add-platform-pill-btn is-secondary-pill"
+                      onClick={() => {
+                        const today = todayDateInput();
+                        const now = new Date();
+                        setCalendarMonth({ year: now.getFullYear(), month: now.getMonth() });
+                        setProfileDraft({ ...profileDraft, addedDate: today });
+                        setDateText(formatIsoToDmy(today));
+                        setDateFormatError(null);
+                        setMonthMenuOpen(false);
+                        setYearMenuOpen(false);
+                        setCalendarOpen(false);
+                      }}
+                    >
+                      Today
+                    </button>
+                  </div>
                 </div>
-              ) : null}
-              <div className="modal-actions">
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => setProfileModalOpen(false)}
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="btn-primary" disabled={busy}>
-                  {busy ? "Saving..." : "Save Profile"}
-                </button>
               </div>
-            </form>
+            ) : (
+              <>
+                <h2 id="profile-modal-title">{profileDraft.id ? "Edit Account" : "Add Account"}</h2>
+                {formError ? <p className="form-error">{formError}</p> : null}
+                <form className="modal-form" noValidate onSubmit={handleProfileSubmit}>
+                  <label>
+                    <span>Account Name</span>
+                    <input
+                      autoFocus
+                      className={nameError ? "input-invalid" : undefined}
+                      value={profileDraft.name}
+                      onChange={(e) => {
+                        if (nameError) setNameError(null);
+                        setProfileDraft({ ...profileDraft, name: e.target.value });
+                      }}
+                      placeholder="e.g. Account #1"
+                    />
+                    {nameError ? <span className="date-format-error">{nameError}</span> : null}
+                  </label>
+
+                  <div className="platform-field-group">
+                    <div className="platform-field-header">
+                      <span>Platform</span>
+                      <div className="platform-header-actions">
+                        <button
+                          type="button"
+                          className="add-platform-pill-btn is-secondary-pill"
+                          onClick={() => {
+                            setPlatformMenuOpen(false);
+                            setCalendarOpen(false);
+                            setAddingCustomPlatform((prev) => !prev);
+                          }}
+                        >
+                          {addingCustomPlatform ? "Back to list" : "+ Custom"}
+                        </button>
+                        <button
+                          type="button"
+                          className="add-platform-pill-btn"
+                          onClick={handleQueueCurrentPlatform}
+                        >
+                          + Add Platform
+                        </button>
+                      </div>
+                    </div>
+
+                    {addingCustomPlatform ? (
+                      <div className="platform-custom-row">
+                        <input
+                          autoFocus
+                          value={newPlatformName}
+                          onChange={(e) => setNewPlatformName(e.target.value)}
+                          placeholder="Enter custom platform name"
+                        />
+                        <button type="button" className="btn-secondary" onClick={handleAddCustomPlatform}>
+                          Save
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="themed-select-wrap">
+                        <button
+                          type="button"
+                          className={`themed-select-trigger${platformMenuOpen ? " is-open" : ""}`}
+                          aria-haspopup="listbox"
+                          aria-expanded={platformMenuOpen}
+                          onClick={() => {
+                            setCalendarOpen(false);
+                            setHourMenuOpen(false);
+                            setMinuteMenuOpen(false);
+                            setPlatformMenuOpen((prev) => !prev);
+                          }}
+                        >
+                          <span>
+                            <span className="platform-inline-label">
+                              <PlatformIcon platform={profileDraft.provider} width={15} height={15} />
+                              <span>{profileDraft.provider}</span>
+                            </span>
+                          </span>
+                          <span className="themed-select-caret" aria-hidden="true">
+                            ▾
+                          </span>
+                        </button>
+                        {platformMenuOpen ? (
+                          <ul className="themed-select-menu" role="listbox" aria-label="Available platforms">
+                            {availablePlatforms.map((platform) => {
+                              const isSelected = profileDraft.provider === platform;
+                              return (
+                                <li key={platform} role="option" aria-selected={isSelected}>
+                                  <button
+                                    type="button"
+                                    className={`themed-select-option${isSelected ? " is-selected" : ""}`}
+                                    onClick={() => {
+                                      setProfileDraft({ ...profileDraft, provider: platform });
+                                      setPlatformMenuOpen(false);
+                                    }}
+                                  >
+                                    <span className="platform-inline-label">
+                                      <PlatformIcon platform={platform} width={15} height={15} />
+                                      <span>{platform}</span>
+                                    </span>
+                                    {isSelected ? <span className="option-check">✓</span> : null}
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        ) : null}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="platform-field-group">
+                    <div className="platform-field-header">
+                      <span>Date &amp; Day Added</span>
+                    </div>
+                    <div className="date-day-row">
+                      <div className={`themed-date-input-wrap${dateFormatError ? " is-invalid" : ""}`}>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={dateText}
+                          onChange={(e) => handleManualDateChange(e.target.value)}
+                          placeholder="DD.MM.YYYY"
+                          aria-label="Date added in DD.MM.YYYY format"
+                        />
+                        <button
+                          type="button"
+                          className={`themed-date-calendar-btn${calendarOpen ? " is-open" : ""}`}
+                          aria-label="Toggle calendar"
+                          aria-haspopup="dialog"
+                          aria-expanded={calendarOpen}
+                          onClick={() => {
+                            setPlatformMenuOpen(false);
+                            setMonthMenuOpen(false);
+                            setYearMenuOpen(false);
+                            setHourMenuOpen(false);
+                            setMinuteMenuOpen(false);
+                            setCalendarOpen((prev) => !prev);
+                          }}
+                        >
+                          <CalendarIcon className="themed-date-icon" width={16} height={16} />
+                        </button>
+                      </div>
+                      <span className="day-badge">{formatDayName(profileDraft.addedDate) || "Today"}</span>
+                    </div>
+                    {dateFormatError ? <span className="date-format-error">{dateFormatError}</span> : null}
+                  </div>
+
+                  <div className="platform-field-group">
+                    <div className="platform-field-header">
+                      <span>
+                        Time Added{" "}
+                        <span className="required-asterisk" aria-hidden="true">
+                          *
+                        </span>
+                      </span>
+                    </div>
+                    <div className="time-picker-row">
+                      <div className="themed-select-wrap time-select-wrap">
+                        <button
+                          type="button"
+                          className={`themed-select-trigger${hourMenuOpen ? " is-open" : ""}${
+                            !profileDraft.addedHour ? " is-placeholder" : ""
+                          }${timeError && !profileDraft.addedHour ? " is-invalid" : ""}`}
+                          aria-haspopup="listbox"
+                          aria-expanded={hourMenuOpen}
+                          aria-label="Select hour"
+                          onClick={() => {
+                            setPlatformMenuOpen(false);
+                            setCalendarOpen(false);
+                            setMinuteMenuOpen(false);
+                            setHourMenuOpen((prev) => !prev);
+                          }}
+                        >
+                          <span>{profileDraft.addedHour || "HH"}</span>
+                          <span className="themed-select-caret" aria-hidden="true">
+                            ▾
+                          </span>
+                        </button>
+                        {hourMenuOpen ? (
+                          <ul
+                            className="themed-select-menu time-select-menu"
+                            role="listbox"
+                            aria-label="Hour"
+                          >
+                            {HOURS_12.map((hour) => {
+                              const isSelected = profileDraft.addedHour === hour;
+                              return (
+                                <li key={hour} role="option" aria-selected={isSelected}>
+                                  <button
+                                    type="button"
+                                    className={`themed-select-option${isSelected ? " is-selected" : ""}`}
+                                    onClick={() => {
+                                      setProfileDraft((prev) => ({ ...prev, addedHour: hour }));
+                                      setTimeError(null);
+                                      setHourMenuOpen(false);
+                                    }}
+                                  >
+                                    <span>{hour}</span>
+                                    {isSelected ? <span className="option-check">✓</span> : null}
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        ) : null}
+                      </div>
+
+                      <span className="time-colon" aria-hidden="true">
+                        :
+                      </span>
+
+                      <div className="themed-select-wrap time-select-wrap">
+                        <button
+                          type="button"
+                          className={`themed-select-trigger${minuteMenuOpen ? " is-open" : ""}${
+                            !profileDraft.addedMinute ? " is-placeholder" : ""
+                          }${timeError && !profileDraft.addedMinute ? " is-invalid" : ""}`}
+                          aria-haspopup="listbox"
+                          aria-expanded={minuteMenuOpen}
+                          aria-label="Select minute"
+                          onClick={() => {
+                            setPlatformMenuOpen(false);
+                            setCalendarOpen(false);
+                            setHourMenuOpen(false);
+                            setMinuteMenuOpen((prev) => !prev);
+                          }}
+                        >
+                          <span>{profileDraft.addedMinute || "MM"}</span>
+                          <span className="themed-select-caret" aria-hidden="true">
+                            ▾
+                          </span>
+                        </button>
+                        {minuteMenuOpen ? (
+                          <ul
+                            className="themed-select-menu time-select-menu"
+                            role="listbox"
+                            aria-label="Minute"
+                          >
+                            {MINUTES_60.map((minute) => {
+                              const isSelected = profileDraft.addedMinute === minute;
+                              return (
+                                <li key={minute} role="option" aria-selected={isSelected}>
+                                  <button
+                                    type="button"
+                                    className={`themed-select-option${isSelected ? " is-selected" : ""}`}
+                                    onClick={() => {
+                                      setProfileDraft((prev) => ({ ...prev, addedMinute: minute }));
+                                      setTimeError(null);
+                                      setMinuteMenuOpen(false);
+                                    }}
+                                  >
+                                    <span>{minute}</span>
+                                    {isSelected ? <span className="option-check">✓</span> : null}
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        ) : null}
+                      </div>
+
+                      <div
+                        className={`meridiem-toggle-group${
+                          timeError && !profileDraft.addedMeridiem ? " is-invalid" : ""
+                        }`}
+                        role="group"
+                        aria-label="AM or PM"
+                      >
+                        {(["AM", "PM"] as const).map((period) => {
+                          const active = profileDraft.addedMeridiem === period;
+                          return (
+                            <button
+                              key={period}
+                              type="button"
+                              className={`meridiem-btn${active ? " is-active" : ""}`}
+                              aria-pressed={active}
+                              onClick={() => {
+                                setProfileDraft((prev) => ({ ...prev, addedMeridiem: period }));
+                                setTimeError(null);
+                                setHourMenuOpen(false);
+                                setMinuteMenuOpen(false);
+                              }}
+                            >
+                              {period}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    {timeError ? <span className="date-format-error">{timeError}</span> : null}
+                  </div>
+
+                  {profileDraft.queuedPlatforms.length > 0 ? (
+                    <div className="queued-platforms-box">
+                      <span className="queued-platforms-title">
+                        Added Platforms ({profileDraft.queuedPlatforms.length})
+                      </span>
+                      <ul className="queued-platforms-list">
+                        {profileDraft.queuedPlatforms.map((item, idx) => (
+                          <li key={`${item.platform}-${item.addedDate}`} className="queued-platform-item">
+                            <span className="queued-platform-info">
+                              <strong>{item.platform}</strong>
+                              <span>
+                                {formatAddedDateLabel(item.addedDate)}
+                                {item.addedTime ? ` • ${item.addedTime}` : ""}
+                              </span>
+                            </span>
+                            <button
+                              type="button"
+                              className="queued-platform-remove"
+                              aria-label={`Remove ${item.platform}`}
+                              onClick={() => handleRemoveQueuedPlatform(idx)}
+                            >
+                              ×
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+                  <div className="modal-actions">
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => setProfileModalOpen(false)}
+                    >
+                      Cancel
+                    </button>
+                    <button type="submit" className="btn-primary" disabled={busy}>
+                      {busy ? "Saving..." : "Save Account"}
+                    </button>
+                  </div>
+                </form>
+              </>
+            )}
           </div>
         </div>
       ) : null}
@@ -772,18 +1764,14 @@ export function AccountsView({
             aria-labelledby="entry-modal-title"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 id="entry-modal-title">
-              {entryDraft.id ? "Edit Credit Entry" : "Add Credit Entry"}
-            </h2>
+            <h2 id="entry-modal-title">{entryDraft.id ? "Edit Credit Entry" : "Add Credit Entry"}</h2>
             {formError ? <p className="form-error">{formError}</p> : null}
             <form className="modal-form" onSubmit={handleEntrySubmit}>
               <label>
-                <span>Profile</span>
+                <span>Account</span>
                 <select
                   value={entryDraft.profile_id}
-                  onChange={(e) =>
-                    setEntryDraft({ ...entryDraft, profile_id: Number(e.target.value) })
-                  }
+                  onChange={(e) => setEntryDraft({ ...entryDraft, profile_id: Number(e.target.value) })}
                 >
                   {profiles.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -811,9 +1799,7 @@ export function AccountsView({
                     step="any"
                     min="0"
                     value={entryDraft.total_limit}
-                    onChange={(e) =>
-                      setEntryDraft({ ...entryDraft, total_limit: e.target.value })
-                    }
+                    onChange={(e) => setEntryDraft({ ...entryDraft, total_limit: e.target.value })}
                   />
                 </label>
                 <label>
@@ -824,9 +1810,7 @@ export function AccountsView({
                     step="any"
                     min="0"
                     value={entryDraft.used_amount}
-                    onChange={(e) =>
-                      setEntryDraft({ ...entryDraft, used_amount: e.target.value })
-                    }
+                    onChange={(e) => setEntryDraft({ ...entryDraft, used_amount: e.target.value })}
                   />
                 </label>
                 <label>
@@ -864,9 +1848,7 @@ export function AccountsView({
                       type="number"
                       min="1"
                       value={entryDraft.custom_interval_days}
-                      onChange={(e) =>
-                        setEntryDraft({ ...entryDraft, custom_interval_days: e.target.value })
-                      }
+                      onChange={(e) => setEntryDraft({ ...entryDraft, custom_interval_days: e.target.value })}
                     />
                   </label>
                 ) : (
@@ -875,19 +1857,13 @@ export function AccountsView({
                     <input
                       type="date"
                       value={entryDraft.next_reset_at}
-                      onChange={(e) =>
-                        setEntryDraft({ ...entryDraft, next_reset_at: e.target.value })
-                      }
+                      onChange={(e) => setEntryDraft({ ...entryDraft, next_reset_at: e.target.value })}
                     />
                   </label>
                 )}
               </div>
               <div className="modal-actions">
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => setEntryModalOpen(false)}
-                >
+                <button type="button" className="btn-secondary" onClick={() => setEntryModalOpen(false)}>
                   Cancel
                 </button>
                 <button type="submit" className="btn-primary" disabled={busy}>
@@ -923,11 +1899,7 @@ export function AccountsView({
                 />
               </label>
               <div className="modal-actions">
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => setUsageTarget(null)}
-                >
+                <button type="button" className="btn-secondary" onClick={() => setUsageTarget(null)}>
                   Cancel
                 </button>
                 <button type="submit" className="btn-primary" disabled={busy}>
@@ -935,6 +1907,71 @@ export function AccountsView({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      ) : null}
+
+      {pendingDeleteGroup ? (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={() => {
+            if (!deleteBusy) setPendingDeleteGroup(null);
+          }}
+        >
+          <div
+            className="modal-sheet confirm-delete-modal"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-profile-title"
+            aria-describedby="delete-profile-desc"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="confirm-delete-banner">
+              <div className="confirm-delete-badge" aria-hidden="true">
+                !
+              </div>
+              <div>
+                <h2 id="delete-profile-title">Delete {pendingDeleteGroup.name}?</h2>
+                <p id="delete-profile-desc">
+                  This will permanently remove {pendingDeleteGroup.name} and{" "}
+                  {pendingDeleteGroup.platformCount} linked{" "}
+                  {pendingDeleteGroup.platformCount === 1 ? "platform" : "platforms"} along with their renewal
+                  history.
+                </p>
+              </div>
+            </div>
+
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={deleteBusy}
+                onClick={() => setPendingDeleteGroup(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn-danger"
+                disabled={deleteBusy}
+                onClick={async () => {
+                  setDeleteBusy(true);
+                  try {
+                    const target = pendingDeleteGroup;
+                    await onDeleteProfile(target.profileIds);
+                    if (selectedProfileId !== null && target.profileIds.includes(selectedProfileId)) {
+                      setSelectedProfileId(null);
+                    }
+                    setPendingDeleteGroup(null);
+                  } finally {
+                    setDeleteBusy(false);
+                  }
+                }}
+              >
+                {deleteBusy ? "Deleting..." : "Delete Account"}
+              </button>
+            </div>
           </div>
         </div>
       ) : null}

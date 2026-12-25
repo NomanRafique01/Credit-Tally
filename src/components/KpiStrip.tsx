@@ -2,14 +2,14 @@ import { ChevronRightIcon } from "./Icons";
 
 export type KpiMetrics = {
   totalAccounts: number;
-  activeAccounts: number;
-  inactiveAccounts: number;
-  renewedCredits: number;
+  totalPlatforms: number;
+  pendingAccounts: number;
+  renewedAccounts: number;
 };
 
 type KpiStripProps = {
   metrics: KpiMetrics;
-  onSelectFilter: (filter: "all" | "active" | "inactive" | "renewed") => void;
+  onSelectFilter: (filter: "all" | "active" | "inactive" | "pending" | "renewed") => void;
 };
 
 export function KpiStrip({ metrics, onSelectFilter }: KpiStripProps) {
@@ -40,7 +40,7 @@ export function KpiStrip({ metrics, onSelectFilter }: KpiStripProps) {
         <ChevronRightIcon className="kpi-chevron" />
       </button>
 
-      <button type="button" className="kpi-card kpi-green" onClick={() => onSelectFilter("active")}>
+      <button type="button" className="kpi-card kpi-green" onClick={() => onSelectFilter("all")}>
         <span className="kpi-icon" aria-hidden="true">
           <svg
             viewBox="0 0 24 24"
@@ -52,18 +52,20 @@ export function KpiStrip({ metrics, onSelectFilter }: KpiStripProps) {
             strokeLinecap="round"
             strokeLinejoin="round"
           >
-            <circle cx="12" cy="12" r="8.5" />
-            <polyline points="8.5 12.25 11 14.75 15.75 9.5" />
+            <rect x="4" y="4" width="7" height="7" rx="1.5" />
+            <rect x="13" y="4" width="7" height="7" rx="1.5" />
+            <rect x="4" y="13" width="7" height="7" rx="1.5" />
+            <rect x="13" y="13" width="7" height="7" rx="1.5" />
           </svg>
         </span>
         <span className="kpi-body">
-          <strong>{metrics.activeAccounts}</strong>
-          <span>Active Accounts</span>
+          <strong>{metrics.totalPlatforms}</strong>
+          <span>Total Platforms</span>
         </span>
         <ChevronRightIcon className="kpi-chevron" />
       </button>
 
-      <button type="button" className="kpi-card kpi-violet" onClick={() => onSelectFilter("inactive")}>
+      <button type="button" className="kpi-card kpi-violet" onClick={() => onSelectFilter("pending")}>
         <span className="kpi-icon" aria-hidden="true">
           <svg
             viewBox="0 0 24 24"
@@ -76,13 +78,12 @@ export function KpiStrip({ metrics, onSelectFilter }: KpiStripProps) {
             strokeLinejoin="round"
           >
             <circle cx="12" cy="12" r="8.5" />
-            <line x1="10" y1="9" x2="10" y2="15" />
-            <line x1="14" y1="9" x2="14" y2="15" />
+            <polyline points="12 7.5 12 12 15 13.5" />
           </svg>
         </span>
         <span className="kpi-body">
-          <strong>{metrics.inactiveAccounts}</strong>
-          <span>{metrics.inactiveAccounts === 1 ? "Inactive Account" : "Inactive Accounts"}</span>
+          <strong>{metrics.pendingAccounts}</strong>
+          <span>Pending</span>
         </span>
         <ChevronRightIcon className="kpi-chevron" />
       </button>
@@ -106,8 +107,8 @@ export function KpiStrip({ metrics, onSelectFilter }: KpiStripProps) {
           </svg>
         </span>
         <span className="kpi-body">
-          <strong>{metrics.renewedCredits}</strong>
-          <span>With Renewed Credits</span>
+          <strong>{metrics.renewedAccounts}</strong>
+          <span>Renewed</span>
         </span>
         <ChevronRightIcon className="kpi-chevron" />
       </button>

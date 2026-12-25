@@ -2,13 +2,17 @@ import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { KpiMetrics } from "../components/KpiStrip";
 import type { RenewalTimelineItem } from "../components/RenewalTimelineCard";
+import { buildCalendarRenewalEvents } from "./calendarUtils";
+import { formatRenewalCountdown } from "./creditFormatters";
 import type { UpcomingRenewalSummary } from "./dashboardFormatters";
+import { formatDateTime12Hr } from "./timeUtils";
 import {
   acknowledgeNotification,
   adjustUsage,
   archiveProfile,
   createProfile,
   deleteCreditEntry,
+  deleteProfile,
   getDashboardSummary,
   isTauriRuntime,
   listCreditEntries,
@@ -17,6 +21,7 @@ import {
   resetCreditEntry,
   updateProfile,
   upsertCreditEntry,
+  upsertReminderRule,
   type CreditEntry,
   type CreditEntryInput,
   type DashboardSummary,
@@ -86,12 +91,7 @@ export function useTallyData() {
       return;
     }
     let cancelled = false;
-    void Promise.all([
-      listProfiles(true),
-      listCreditEntries(),
-      getDashboardSummary(),
-      listNotifications(50),
-    ])
+    void Promise.all([listProfiles(true), listCreditEntries(), getDashboardSummary(), listNotifications(50)])
       .then(([nextProfiles, nextEntries, nextSummary, nextNotifications]) => {
         if (cancelled) return;
         setError(null);
@@ -122,83 +122,139 @@ export function useTallyData() {
     };
   }, [refresh]);
 
-  const profileById = useMemo(() => {
-    const map = new Map<number, Profile>();
-    for (const profile of profiles) {
-      map.set(profile.id, profile);
-    }
-    return map;
-  }, [profiles]);
-
   const kpiMetrics: KpiMetrics = useMemo(() => {
-    const activeAccounts = profiles.filter((p) => !p.archived).length;
-    const inactiveAccounts = profiles.filter((p) => p.archived).length;
-    const renewedCredits = entries.filter((e) => e.last_reset_at !== null).length;
+    const entriesByProfile = new Map<number, CreditEntry[]>();
+    for (const entry of entries) {
+      const list = entriesByProfile.get(entry.profile_id) ?? [];
+      list.push(entry);
+      entriesByProfile.set(entry.profile_id, list);
+    }
+
+    const groups = new Map<string, { platforms: Set<string>; renewed: Set<string> }>();
+    for (const profile of profiles) {
+      const key = profile.name.trim().toLowerCase() || String(profile.id);
+      let group = groups.get(key);
+      if (!group) {
+        group = { platforms: new Set<string>(), renewed: new Set<string>() };
+        groups.set(key, group);
+      }
+      const platform = profile.provider.trim();
+      if (platform) {
+        group.platforms.add(platform);
+        const rowEntries = entriesByProfile.get(profile.id) ?? [];
+        if (rowEntries.some((e) => e.last_reset_at !== null)) {
+          group.renewed.add(platform);
+        }
+      }
+    }
+
+    let renewedAccounts = 0;
+    let pendingAccounts = 0;
+    for (const group of groups.values()) {
+      const allRenewed = group.platforms.size > 0 && group.renewed.size === group.platforms.size;
+      if (allRenewed) {
+        renewedAccounts += 1;
+      } else {
+        pendingAccounts += 1;
+      }
+    }
+
     return {
-      totalAccounts: profiles.length,
-      activeAccounts,
-      inactiveAccounts,
-      renewedCredits,
+      totalAccounts: groups.size,
+      totalPlatforms: profiles.length,
+      pendingAccounts,
+      renewedAccounts,
     };
   }, [profiles, entries]);
 
   const upcomingRenewal: UpcomingRenewalSummary | null = useMemo(() => {
-    const withReset = entries.filter((e) => {
-      const profile = profileById.get(e.profile_id);
-      return e.next_reset_at !== null && (!profile || !profile.archived);
-    });
-    if (withReset.length === 0) {
+    const now = new Date();
+    const events = buildCalendarRenewalEvents(profiles, entries, now);
+    if (events.length === 0) {
       return null;
     }
-    const next = withReset[0];
-    if (!next.next_reset_at) {
-      return null;
-    }
-    const profile = profileById.get(next.profile_id);
-    const accountName = profile ? `${profile.name} · ${next.label}` : next.label;
+    const next = events[0];
+    const iso = next.resetDate.toISOString();
     return {
-      accountName,
-      daysUntilRenewal: daysUntil(next.next_reset_at),
-      renewalDateLabel: formatShortDate(next.next_reset_at),
+      accountName: `${next.profileName} · ${next.platform}`,
+      daysUntilRenewal: daysUntil(iso, now),
+      renewalDateLabel: formatShortDate(iso),
     };
-  }, [entries, profileById]);
+  }, [profiles, entries]);
 
   const timelineItems: RenewalTimelineItem[] = useMemo(() => {
-    return entries
-      .filter((e) => e.next_reset_at !== null || e.last_reset_at !== null)
-      .slice(0, 5)
-      .map((entry) => {
-        const profile = profileById.get(entry.profile_id);
-        const title = profile ? `${profile.name} — ${entry.label}` : entry.label;
-        const dateIso = entry.next_reset_at ?? entry.last_reset_at ?? entry.updated_at;
-        let state: RenewalTimelineItem["state"] = "upcoming";
-        let statusLabel = "Scheduled";
-        if (entry.status === "overdue") {
-          state = "overdue";
-          statusLabel = "Overdue";
-        } else if (entry.status === "upcoming") {
-          state = "upcoming";
-          statusLabel = "Due Soon";
-        } else if (entry.last_reset_at && !entry.next_reset_at) {
-          state = "completed";
-          statusLabel = "Reset";
-        }
-        return {
-          id: String(entry.id),
-          dateLabel: formatShortDate(dateIso),
-          title,
-          statusLabel,
-          state,
-        };
+    const now = new Date();
+    const isSameLocalDay = (iso: string) => {
+      const d = new Date(iso);
+      return (
+        !Number.isNaN(d.getTime()) &&
+        d.getFullYear() === now.getFullYear() &&
+        d.getMonth() === now.getMonth() &&
+        d.getDate() === now.getDate()
+      );
+    };
+
+    const profileMap = new Map<number, Profile>();
+    for (const p of profiles) {
+      profileMap.set(p.id, p);
+    }
+
+    // Pin platforms renewed today at the top of the timeline for the day
+    const renewedTodayItems: RenewalTimelineItem[] = [];
+    const pinnedEntryIds = new Set<number>();
+
+    const recentResetEntries = entries
+      .filter((e) => e.last_reset_at !== null && isSameLocalDay(e.last_reset_at))
+      .sort((a, b) => new Date(b.last_reset_at!).getTime() - new Date(a.last_reset_at!).getTime());
+
+    for (const entry of recentResetEntries) {
+      const profile = profileMap.get(entry.profile_id);
+      if (profile?.archived) continue;
+      pinnedEntryIds.add(entry.id);
+      renewedTodayItems.push({
+        id: `recent-${entry.id}`,
+        accountName: profile?.name.trim() || `Account #${entry.profile_id}`,
+        platform: profile?.provider.trim() || entry.label || "General",
+        dateLabel: formatDateTime12Hr(entry.last_reset_at!),
+        countdownLabel: "Renewed today",
+        statusLabel: "Renewed",
+        state: "completed",
       });
-  }, [entries, profileById]);
+    }
+
+    const events = buildCalendarRenewalEvents(profiles, entries, now).filter(
+      (ev) => !ev.entry || !pinnedEntryIds.has(ev.entry.id),
+    );
+
+    const upcomingItems: RenewalTimelineItem[] = events.map((ev) => {
+      const iso = ev.resetDate.toISOString();
+      const diffDays = daysUntil(iso, now);
+      let state: RenewalTimelineItem["state"] = "upcoming";
+      let statusLabel = diffDays <= 1 ? "Due Soon" : `In ${diffDays}d`;
+
+      if (ev.health === "overdue" || diffDays < 0) {
+        state = "overdue";
+        statusLabel = "Overdue";
+      }
+
+      return {
+        id: ev.id,
+        accountName: ev.profileName,
+        platform: ev.platform,
+        dateLabel: formatDateTime12Hr(iso),
+        countdownLabel: formatRenewalCountdown(iso, now),
+        statusLabel,
+        state,
+      };
+    });
+
+    return [...renewedTodayItems, ...upcomingItems].slice(0, 8);
+  }, [profiles, entries]);
 
   const saveProfile = useCallback(
     async (input: ProfileInput) => {
       const saved =
-        input.id != null
-          ? await updateProfile({ ...input, id: input.id })
-          : await createProfile(input);
+        input.id != null ? await updateProfile({ ...input, id: input.id }) : await createProfile(input);
       await refresh();
       return saved;
     },
@@ -216,6 +272,13 @@ export function useTallyData() {
   const saveEntry = useCallback(
     async (input: CreditEntryInput) => {
       const saved = await upsertCreditEntry(input);
+      if (input.id == null && saved.next_reset_at) {
+        await upsertReminderRule({
+          entry_id: saved.id,
+          lead_minutes: 0,
+          enabled: true,
+        }).catch(() => undefined);
+      }
       await refresh();
       return saved;
     },
@@ -248,6 +311,16 @@ export function useTallyData() {
     [refresh],
   );
 
+  const removeProfile = useCallback(
+    async (profileIds: number[]) => {
+      const realIds = profileIds.filter((id) => id > 0);
+      if (realIds.length === 0) return;
+      await Promise.all(realIds.map((id) => deleteProfile(id)));
+      await refresh();
+    },
+    [refresh],
+  );
+
   const ackNotification = useCallback(
     async (notificationId: number) => {
       await acknowledgeNotification(notificationId);
@@ -269,6 +342,7 @@ export function useTallyData() {
     refresh,
     saveProfile,
     toggleArchiveProfile,
+    removeProfile,
     saveEntry,
     logUsage,
     resetEntry,

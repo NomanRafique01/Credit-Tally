@@ -1,9 +1,12 @@
 import { CalendarIcon, ChevronRightIcon } from "./Icons";
+import { PlatformIcon } from "./PlatformIcon";
 
 export type RenewalTimelineItem = {
   id: string;
+  accountName: string;
+  platform: string;
   dateLabel: string;
-  title: string;
+  countdownLabel: string;
   statusLabel: string;
   state: "upcoming" | "completed" | "overdue";
 };
@@ -15,7 +18,7 @@ type RenewalTimelineCardProps = {
 
 export function RenewalTimelineCard({ items, onViewCalendar }: RenewalTimelineCardProps) {
   return (
-    <section className="dashboard-card" aria-labelledby="renewal-timeline-title">
+    <section className="dashboard-card renewal-timeline-card" aria-labelledby="renewal-timeline-title">
       <div className="dashboard-card-header">
         <div className="dashboard-card-title-group">
           <span className="dashboard-card-icon" aria-hidden="true">
@@ -30,34 +33,26 @@ export function RenewalTimelineCard({ items, onViewCalendar }: RenewalTimelineCa
       </div>
 
       {items.length === 0 ? (
-        <div className="timeline-empty">
-          <p>No renewal events yet. Upcoming and completed resets will appear here.</p>
+        <div className="dashboard-empty-state">
+          <span className="dashboard-empty-icon" aria-hidden="true">
+            <CalendarIcon />
+          </span>
+          <strong className="dashboard-empty-title">No renewal events yet</strong>
+          <p className="dashboard-empty-copy">Upcoming and completed resets will appear here.</p>
         </div>
       ) : (
         <ul className="timeline-list">
           {items.map((item) => (
             <li key={item.id} className="timeline-item">
-              <span className={`timeline-node timeline-node-${item.state}`} aria-hidden="true">
-                {item.state === "completed" ? (
-                  <svg
-                    viewBox="0 0 16 16"
-                    width="12"
-                    height="12"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <polyline points="3.5 8.5 6.5 11.5 12.5 4.5" />
-                  </svg>
-                ) : (
-                  <span className="timeline-dot-inner" />
-                )}
+              <span className={`timeline-platform-badge timeline-node-${item.state}`} aria-hidden="true">
+                <PlatformIcon platform={item.platform} width={15} height={15} />
               </span>
               <div className="timeline-content">
-                <strong>{item.dateLabel}</strong>
-                <span>{item.title}</span>
+                <div className="timeline-title-row">
+                  <strong>{item.accountName}</strong>
+                  <span className="timeline-platform-tag">{item.platform}</span>
+                </div>
+                <span className="timeline-date-row">{item.dateLabel}</span>
               </div>
               <span className={`timeline-pill timeline-pill-${item.state}`}>{item.statusLabel}</span>
             </li>

@@ -8,10 +8,7 @@ export interface RemainingCreditSummary {
   remainingPercent: number;
 }
 
-export function computeRemainingCredit(
-  totalLimit: number,
-  usedAmount: number,
-): RemainingCreditSummary {
+export function computeRemainingCredit(totalLimit: number, usedAmount: number): RemainingCreditSummary {
   if (!Number.isFinite(totalLimit) || totalLimit <= 0) {
     return { remaining: 0, usedPercent: 0, remainingPercent: 0 };
   }

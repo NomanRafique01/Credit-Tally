@@ -84,11 +84,20 @@ export function ReportsIcon(props: IconProps) {
   );
 }
 
+export function AccountStateIcon(props: IconProps) {
+  return (
+    <svg {...baseProps} {...props}>
+      <circle cx="12" cy="12" r="8.5" strokeDasharray="40 14" transform="rotate(-90 12 12)" />
+      <circle cx="12" cy="12" r="2.75" />
+    </svg>
+  );
+}
+
 export function SettingsIcon(props: IconProps) {
   return (
     <svg {...baseProps} {...props}>
+      <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
       <circle cx="12" cy="12" r="3" />
-      <path d="M12 3.5v2M12 18.5v2M4.64 7.75l1.73 1M17.63 15.25l1.73 1M4.64 16.25l1.73-1M17.63 8.75l1.73-1" />
     </svg>
   );
 }
@@ -103,21 +112,19 @@ export function AboutIcon(props: IconProps) {
   );
 }
 
-export function HelpIcon(props: IconProps) {
-  return (
-    <svg {...baseProps} {...props}>
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M9.5 9.25a2.5 2.5 0 0 1 4.75.75c0 1.5-2.25 2-2.25 3.25" />
-      <circle cx="12" cy="16.25" r="0.5" fill="currentColor" />
-    </svg>
-  );
-}
-
 export function SearchIcon(props: IconProps) {
   return (
     <svg {...baseProps} width={18} height={18} {...props}>
       <circle cx="11" cy="11" r="6.5" />
       <line x1="16" y1="16" x2="20" y2="20" />
+    </svg>
+  );
+}
+
+export function ChevronLeftIcon(props: IconProps) {
+  return (
+    <svg {...baseProps} width={16} height={16} {...props}>
+      <polyline points="15 6 9 12 15 18" />
     </svg>
   );
 }
@@ -130,6 +137,14 @@ export function ChevronRightIcon(props: IconProps) {
   );
 }
 
+export function StarIcon({ filled = false, ...props }: IconProps & { filled?: boolean }) {
+  return (
+    <svg {...baseProps} width={16} height={16} fill={filled ? "currentColor" : "none"} {...props}>
+      <polygon points="12 2.5 14.9 8.4 21.4 9.3 16.7 13.9 17.8 20.4 12 17.3 6.2 20.4 7.3 13.9 2.6 9.3 9.1 8.4 12 2.5" />
+    </svg>
+  );
+}
+
 export function ChevronDownIcon(props: IconProps) {
   return (
     <svg {...baseProps} width={16} height={16} {...props}>
@@ -138,23 +153,29 @@ export function ChevronDownIcon(props: IconProps) {
   );
 }
 
+export function VolumeIcon(props: IconProps) {
+  return (
+    <svg {...baseProps} width={18} height={18} {...props}>
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+      <path d="M18.5 6a9 9 0 0 1 0 12" />
+    </svg>
+  );
+}
+
 export function NavigationIcon({ item, ...props }: IconProps & { item: TallyNavItem }) {
   switch (item) {
     case "Dashboard":
       return <DashboardIcon {...props} />;
-    case "Profiles":
+    case "Accounts":
       return <ProfilesIcon {...props} />;
-    case "Reminders":
+    case "Notifications":
       return <RemindersIcon {...props} />;
     case "Calendar":
       return <CalendarIcon {...props} />;
-    case "Reports":
-      return <ReportsIcon {...props} />;
     case "Settings":
       return <SettingsIcon {...props} />;
     case "About":
       return <AboutIcon {...props} />;
-    case "Help":
-      return <HelpIcon {...props} />;
   }
 }
