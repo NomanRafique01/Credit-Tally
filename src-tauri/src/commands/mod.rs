@@ -81,6 +81,17 @@ pub fn archive_profile(
 }
 
 #[tauri::command]
+pub fn delete_profile(
+    db: State<'_, Database>,
+    signal: State<'_, SchedulerSignal>,
+    profile_id: i64,
+) -> Result<(), CommandError> {
+    db.delete_profile(profile_id).map_err(CommandError::from)?;
+    signal.notify();
+    Ok(())
+}
+
+#[tauri::command]
 pub fn list_credit_entries(
     db: State<'_, Database>,
     profile_id: Option<i64>,

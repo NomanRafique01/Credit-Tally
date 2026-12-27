@@ -6,6 +6,7 @@ export type AccountIconDefinition = {
   render: () => ReactNode;
 };
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const ACCOUNT_ICONS: readonly AccountIconDefinition[] = [
   {
     id: "person",
@@ -337,9 +338,7 @@ export const ACCOUNT_ICONS: readonly AccountIconDefinition[] = [
   },
 ];
 
-const ICON_MAP = new Map<string, AccountIconDefinition>(
-  ACCOUNT_ICONS.map((icon) => [icon.id, icon]),
-);
+const ICON_MAP = new Map<string, AccountIconDefinition>(ACCOUNT_ICONS.map((icon) => [icon.id, icon]));
 
 type AccountIconProps = SVGProps<SVGSVGElement> & {
   name?: string | null;

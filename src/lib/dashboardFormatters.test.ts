@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeDonutRing, formatReminderMessage } from "./dashboardFormatters";
+import { computeAccountStateRing, computeDonutRing, formatReminderMessage } from "./dashboardFormatters";
 
 describe("computeDonutRing", () => {
   it("handles zero total without NaN", () => {
@@ -16,6 +16,33 @@ describe("computeDonutRing", () => {
     const full = computeDonutRing(5, 5, 62);
     expect(full.percentage).toBe(100);
     expect(full.dashOffset).toBeCloseTo(0);
+  });
+});
+
+describe("computeAccountStateRing", () => {
+  it("splits the ring between pending and renewed accounts", () => {
+    const ring = computeAccountStateRing(3, 1, 48);
+
+    expect(ring.total).toBe(4);
+    expect(ring.pendingPercentage).toBe(75);
+    expect(ring.renewedPercentage).toBe(25);
+    expect(ring.pendingSegmentLength).toBeCloseTo(ring.circumference * 0.75);
+    expect(ring.renewedSegmentLength).toBeCloseTo(ring.circumference * 0.25);
+    expect(ring.renewedSegmentOffset).toBeCloseTo(-ring.circumference * 0.75);
+  });
+
+  it("handles no accounts and a single account state", () => {
+    const empty = computeAccountStateRing(0, 0, 48);
+    expect(empty.total).toBe(0);
+    expect(empty.pendingPercentage).toBe(0);
+    expect(empty.renewedPercentage).toBe(0);
+    expect(empty.pendingSegmentLength).toBe(0);
+    expect(empty.renewedSegmentLength).toBe(0);
+
+    const allRenewed = computeAccountStateRing(0, 5, 48);
+    expect(allRenewed.pendingPercentage).toBe(0);
+    expect(allRenewed.renewedPercentage).toBe(100);
+    expect(allRenewed.renewedSegmentLength).toBeCloseTo(allRenewed.circumference);
   });
 });
 

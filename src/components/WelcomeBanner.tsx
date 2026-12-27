@@ -23,49 +23,6 @@ export function WelcomeBanner() {
         <h1 id="welcome-banner-title">Welcome back!</h1>
         <p>Stay on top of your accounts and renewals.</p>
       </div>
-
-      <svg
-        className="welcome-banner-art"
-        viewBox="0 0 136 92"
-        width="136"
-        height="92"
-        fill="none"
-        aria-hidden="true"
-      >
-        <rect x="28" y="14" width="72" height="58" rx="10" fill="#eef4ff" fillOpacity="0.22" />
-        <rect x="28" y="14" width="72" height="17" rx="8" fill="#eef4ff" fillOpacity="0.3" />
-        <line
-          x1="45"
-          y1="8"
-          x2="45"
-          y2="20"
-          stroke="#ffffff"
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeOpacity="0.8"
-        />
-        <line
-          x1="83"
-          y1="8"
-          x2="83"
-          y2="20"
-          stroke="#ffffff"
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeOpacity="0.8"
-        />
-        <rect x="40" y="39" width="13" height="10" rx="2.5" fill="#eef4ff" fillOpacity="0.35" />
-        <rect x="57" y="39" width="13" height="10" rx="2.5" fill="#eef4ff" fillOpacity="0.35" />
-        <rect x="40" y="54" width="13" height="10" rx="2.5" fill="#eef4ff" fillOpacity="0.35" />
-        <circle cx="98" cy="62" r="20" fill="#05287a" stroke="#eef4ff" strokeWidth="2.5" />
-        <path
-          d="M98 52v11l6.5 4"
-          stroke="#ffffff"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
     </section>
   );
 }
