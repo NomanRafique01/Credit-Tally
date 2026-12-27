@@ -66,19 +66,17 @@ describe("AccountStateRingCard", () => {
     expect(screen.getByRole("img", { name: /0 pending \(0%\), 0 renewed \(0%\), 0 total/i })).toBeTruthy();
 
     rerender(<AccountStateRingCard pendingAccounts={0} renewedAccounts={5} />);
-    expect(screen.getByText("All renewed")).toBeTruthy();
+    expect(screen.getByRole("img", { name: /0 pending \(0%\), 5 renewed \(100%\), 5 total/i })).toBeTruthy();
 
     rerender(<AccountStateRingCard pendingAccounts={2} renewedAccounts={3} />);
-    expect(screen.getByText("2 due")).toBeTruthy();
+    expect(screen.getByRole("img", { name: /2 pending \(40%\), 3 renewed \(60%\), 5 total/i })).toBeTruthy();
+    expect(screen.queryByText(/due/i)).toBeNull();
   });
 });
 
 describe("RenewalTimelineCard", () => {
-  it("renders empty state and populated items with worst-case Unicode names", async () => {
-    const user = userEvent.setup();
-    const onViewCalendar = vi.fn();
-
-    const { rerender } = render(<RenewalTimelineCard items={[]} onViewCalendar={onViewCalendar} />);
+  it("renders empty state and populated items with progress bar and without View Calendar button", () => {
+    const { rerender } = render(<RenewalTimelineCard items={[]} />);
     expect(screen.getByText("No renewal events yet")).toBeTruthy();
 
     const items: RenewalTimelineItem[] = [
@@ -90,15 +88,14 @@ describe("RenewalTimelineCard", () => {
         countdownLabel: "in 3d",
         statusLabel: "Due in 3d",
         state: "upcoming",
+        progressPct: 45,
       },
     ];
 
-    rerender(<RenewalTimelineCard items={items} onViewCalendar={onViewCalendar} />);
+    rerender(<RenewalTimelineCard items={items} />);
     expect(screen.getByText(/Bartholomew Christopher-Worthington III/i)).toBeTruthy();
     expect(screen.getByText("Due in 3d")).toBeTruthy();
-
-    await user.click(screen.getByRole("button", { name: /View Calendar/i }));
-    expect(onViewCalendar).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: /View Calendar/i })).toBeNull();
   });
 });
 
@@ -106,7 +103,6 @@ describe("DashboardView", () => {
   it("composes all dashboard sections and routes navigation callbacks", async () => {
     const user = userEvent.setup();
     const onNavigateAccounts = vi.fn();
-    const onNavigateCalendar = vi.fn();
 
     render(
       <DashboardView
@@ -120,14 +116,10 @@ describe("DashboardView", () => {
         upcomingRenewal={null}
         timelineItems={[]}
         onNavigateAccounts={onNavigateAccounts}
-        onNavigateCalendar={onNavigateCalendar}
       />,
     );
 
     await user.click(screen.getByRole("button", { name: /Pending/i }));
     expect(onNavigateAccounts).toHaveBeenCalledWith("pending");
-
-    await user.click(screen.getByRole("button", { name: /View Calendar/i }));
-    expect(onNavigateCalendar).toHaveBeenCalledTimes(1);
   });
 });

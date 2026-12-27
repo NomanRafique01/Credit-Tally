@@ -1,8 +1,10 @@
 pub mod commands;
 pub mod db;
+pub mod hotkey;
 pub mod scheduler;
 
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use db::Database;
 use scheduler::SchedulerSignal;
@@ -10,9 +12,130 @@ use serde::{Deserialize, Serialize};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{
-    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Position, Size, WebviewUrl,
-    WebviewWindowBuilder, WindowEvent,
+    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Position, RunEvent, Size,
+    WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
+
+static ALLOW_EXIT: AtomicBool = AtomicBool::new(false);
+
+#[cfg(target_os = "windows")]
+mod single_instance {
+    const ERROR_ALREADY_EXISTS: u32 = 183;
+    const SW_HIDE: i32 = 0;
+    const SW_MAXIMIZE: i32 = 3;
+    const SW_SHOW: i32 = 5;
+    const SW_MINIMIZE: i32 = 6;
+    const SW_RESTORE: i32 = 9;
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn CreateMutexW(
+            lp_mutex_attributes: *mut core::ffi::c_void,
+            b_initial_owner: i32,
+            lp_name: *const u16,
+        ) -> *mut core::ffi::c_void;
+        fn GetLastError() -> u32;
+        fn GetCurrentThreadId() -> u32;
+    }
+
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn FindWindowW(
+            lp_class_name: *const u16,
+            lp_window_name: *const u16,
+        ) -> *mut core::ffi::c_void;
+        fn ShowWindow(h_wnd: *mut core::ffi::c_void, n_cmd_show: i32) -> i32;
+        fn IsZoomed(h_wnd: *mut core::ffi::c_void) -> i32;
+        fn SetForegroundWindow(h_wnd: *mut core::ffi::c_void) -> i32;
+        fn GetForegroundWindow() -> *mut core::ffi::c_void;
+        fn GetWindowThreadProcessId(
+            h_wnd: *mut core::ffi::c_void,
+            lpdw_process_id: *mut u32,
+        ) -> u32;
+        fn AttachThreadInput(id_attach: u32, id_attach_to: u32, f_attach: i32) -> i32;
+        fn BringWindowToTop(h_wnd: *mut core::ffi::c_void) -> i32;
+    }
+
+    pub fn hide_hwnd(hwnd: *mut core::ffi::c_void) {
+        if !hwnd.is_null() {
+            unsafe {
+                ShowWindow(hwnd, SW_HIDE);
+            }
+        }
+    }
+
+    pub fn minimize_hwnd(hwnd: *mut core::ffi::c_void) {
+        if !hwnd.is_null() {
+            unsafe {
+                ShowWindow(hwnd, SW_MINIMIZE);
+            }
+        }
+    }
+
+    pub fn toggle_maximize_hwnd(hwnd: *mut core::ffi::c_void) -> bool {
+        if hwnd.is_null() {
+            return false;
+        }
+        unsafe {
+            if IsZoomed(hwnd) != 0 {
+                ShowWindow(hwnd, SW_RESTORE);
+                false
+            } else {
+                ShowWindow(hwnd, SW_MAXIMIZE);
+                true
+            }
+        }
+    }
+
+    fn to_wide(s: &str) -> Vec<u16> {
+        s.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    pub fn acquire_or_focus_existing(focus_if_exists: bool) -> bool {
+        let mutex_name = to_wide("Local\\CreditTallyDesktopSingleInstanceMutex");
+        unsafe {
+            let handle = CreateMutexW(core::ptr::null_mut(), 1, mutex_name.as_ptr());
+            if !handle.is_null() && GetLastError() == ERROR_ALREADY_EXISTS {
+                if focus_if_exists {
+                    let title = to_wide("Credit Tally");
+                    let hwnd = FindWindowW(core::ptr::null(), title.as_ptr());
+                    if !hwnd.is_null() {
+                        ShowWindow(hwnd, SW_SHOW);
+                        ShowWindow(hwnd, SW_RESTORE);
+                        SetForegroundWindow(hwnd);
+                    }
+                }
+                return false;
+            }
+            let _ = handle;
+        }
+        true
+    }
+
+    pub fn force_focus_hwnd(hwnd: *mut core::ffi::c_void) {
+        if hwnd.is_null() {
+            return;
+        }
+        unsafe {
+            let fg_hwnd = GetForegroundWindow();
+            let fg_thread = if !fg_hwnd.is_null() {
+                GetWindowThreadProcessId(fg_hwnd, core::ptr::null_mut())
+            } else {
+                0
+            };
+            let cur_thread = GetCurrentThreadId();
+            let attached = fg_thread != 0
+                && fg_thread != cur_thread
+                && AttachThreadInput(cur_thread, fg_thread, 1) != 0;
+            ShowWindow(hwnd, SW_SHOW);
+            BringWindowToTop(hwnd);
+            SetForegroundWindow(hwnd);
+            if attached {
+                AttachThreadInput(cur_thread, fg_thread, 0);
+            }
+        }
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ToastPayload {
@@ -31,14 +154,171 @@ fn take_pending_toast(state: tauri::State<'_, PendingToastState>) -> Option<Toas
     state.0.lock().ok().and_then(|mut guard| guard.take())
 }
 
-#[tauri::command]
-fn focus_main_account(app: AppHandle, account_name: String) {
+fn shutdown_and_exit(app: &AppHandle) {
+    ALLOW_EXIT.store(true, Ordering::SeqCst);
+    if let Some(signal) = app.try_state::<SchedulerSignal>() {
+        signal.shutdown();
+    }
+    for label in ["quick-add-account", "notification-toast"] {
+        if let Some(win) = app.get_webview_window(label) {
+            let _ = win.close();
+        }
+    }
+    app.exit(0);
+}
+
+fn show_main_window_internal(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
+    }
+}
+
+#[tauri::command]
+fn focus_main_account(app: AppHandle, account_name: String) {
+    show_main_window_internal(&app);
+    if let Some(window) = app.get_webview_window("main") {
         let _ = window.emit("open-account-from-toast", account_name);
     }
+}
+
+fn position_random(win: &tauri::WebviewWindow, win_w: f64, win_h: f64) {
+    if let Ok(Some(monitor)) = win.primary_monitor().or_else(|_| win.current_monitor()) {
+        let scale = monitor.scale_factor();
+        let safe_scale = if scale > 0.0 { scale } else { 1.0 };
+        let work = monitor.work_area();
+        let work_x = (work.position.x as f64) / safe_scale;
+        let work_y = (work.position.y as f64) / safe_scale;
+        let work_w = (work.size.width as f64) / safe_scale;
+        let work_h = (work.size.height as f64) / safe_scale;
+
+        let margin = 24.0;
+        let max_dx = (work_w - win_w - margin * 2.0).max(0.0);
+        let max_dy = (work_h - win_h - margin * 2.0).max(0.0);
+
+        let seed = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos() as u64)
+            .unwrap_or(0x5eed);
+        let rx = ((seed
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407)
+            >> 32) as f64)
+            / (u32::MAX as f64);
+        let ry = ((seed
+            .rotate_left(17)
+            .wrapping_mul(2862933555777941757)
+            .wrapping_add(3037000493)
+            >> 32) as f64)
+            / (u32::MAX as f64);
+
+        let x = work_x + margin + max_dx * rx;
+        let y = work_y + margin + max_dy * ry;
+        let _ = win.set_position(Position::Logical(LogicalPosition::new(x, y)));
+    }
+}
+
+fn focus_window_reliably(win: &tauri::WebviewWindow) {
+    let _ = win.show();
+    #[cfg(target_os = "windows")]
+    if let Ok(hwnd) = win.hwnd() {
+        single_instance::force_focus_hwnd(hwnd.0);
+    }
+    let _ = win.set_focus();
+}
+
+pub fn toggle_quick_add_account_window(app: &AppHandle) {
+    let app_handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let win_w = 396.0;
+        let win_h = 450.0;
+        if let Some(win) = app_handle.get_webview_window("quick-add-account") {
+            if win.is_visible().unwrap_or(false) {
+                let _ = win.hide();
+            } else {
+                position_random(&win, win_w, win_h);
+                let _ = app_handle.emit_to("quick-add-account", "quick-add-account-reset", ());
+                focus_window_reliably(&win);
+            }
+            return;
+        }
+
+        let builder = WebviewWindowBuilder::new(
+            &app_handle,
+            "quick-add-account",
+            WebviewUrl::App("index.html?window=quick-add-account".into()),
+        )
+        .title("Add Account")
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .background_color(tauri::window::Color(0, 0, 0, 0))
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .inner_size(win_w, win_h)
+        .visible(false);
+
+        if let Ok(win) = builder.build() {
+            position_random(&win, win_w, win_h);
+        }
+    });
+}
+
+#[tauri::command]
+fn show_quick_add_account_window(app: AppHandle) {
+    if let Some(win) = app.get_webview_window("quick-add-account") {
+        position_random(&win, 396.0, 450.0);
+        focus_window_reliably(&win);
+    }
+}
+
+#[tauri::command]
+fn hide_quick_add_account_window(app: AppHandle) {
+    if let Some(win) = app.get_webview_window("quick-add-account") {
+        let _ = win.hide();
+    }
+}
+
+#[tauri::command]
+async fn window_minimize(app: AppHandle, window: tauri::WebviewWindow) {
+    let _ = app.run_on_main_thread(move || {
+        #[cfg(target_os = "windows")]
+        if let Ok(hwnd) = window.hwnd() {
+            single_instance::minimize_hwnd(hwnd.0);
+            return;
+        }
+        let _ = window.minimize();
+    });
+}
+
+#[tauri::command]
+fn window_toggle_maximize(window: tauri::WebviewWindow) -> bool {
+    #[cfg(target_os = "windows")]
+    if let Ok(hwnd) = window.hwnd() {
+        return single_instance::toggle_maximize_hwnd(hwnd.0);
+    }
+    let maximized = window.is_maximized().unwrap_or(false);
+    if maximized {
+        let _ = window.unmaximize();
+        false
+    } else {
+        let _ = window.maximize();
+        true
+    }
+}
+
+#[tauri::command]
+async fn window_close(app: AppHandle, window: tauri::WebviewWindow) {
+    let _ = app.run_on_main_thread(move || {
+        #[cfg(target_os = "windows")]
+        if let Ok(hwnd) = window.hwnd() {
+            single_instance::hide_hwnd(hwnd.0);
+            return;
+        }
+        let _ = window.hide();
+    });
 }
 
 pub fn show_notification_toast(app: &AppHandle, payload: ToastPayload) {
@@ -55,10 +335,10 @@ pub fn show_notification_toast(app: &AppHandle, payload: ToastPayload) {
         return;
     }
 
-    if let Some(state) = app.try_state::<PendingToastState>() {
-        if let Ok(mut guard) = state.0.lock() {
-            *guard = Some(payload.clone());
-        }
+    if let Some(state) = app.try_state::<PendingToastState>()
+        && let Ok(mut guard) = state.0.lock()
+    {
+        *guard = Some(payload.clone());
     }
 
     let app_handle = app.clone();
@@ -155,9 +435,16 @@ pub fn compute_clamped_logical_size(
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let start_in_background = std::env::args().any(|arg| arg == "--background");
+
+    #[cfg(target_os = "windows")]
+    if !single_instance::acquire_or_focus_existing(!start_in_background) {
+        std::process::exit(0);
+    }
+
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
-        .setup(|app| {
+        .setup(move |app| {
             let data_dir = app
                 .path()
                 .app_data_dir()
@@ -170,29 +457,24 @@ pub fn run() {
             let signal = SchedulerSignal::new();
             app.manage(signal.clone());
             scheduler::spawn_scheduler(app.handle().clone(), signal.clone());
+            hotkey::spawn(app.handle().clone());
 
             let show_item =
                 MenuItem::with_id(app, "show", "Open Credit Tally", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             let tray_menu = Menu::with_items(app, &[&show_item, &quit_item])?;
 
-            let tray_signal = signal.clone();
-            let _tray = TrayIconBuilder::new()
+            let _tray = TrayIconBuilder::with_id("credit-tally-tray")
                 .icon(tauri::include_image!("icons/icon.png"))
                 .tooltip("Credit Tally")
                 .menu(&tray_menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(move |app, event| match event.id.as_ref() {
                     "show" => {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.unminimize();
-                            let _ = window.show();
-                            let _ = window.set_focus();
-                        }
+                        show_main_window_internal(app);
                     }
                     "quit" => {
-                        tray_signal.shutdown();
-                        app.exit(0);
+                        shutdown_and_exit(app);
                     }
                     _ => {}
                 })
@@ -203,11 +485,7 @@ pub fn run() {
                         ..
                     } = event
                     {
-                        if let Some(window) = tray.app_handle().get_webview_window("main") {
-                            let _ = window.unminimize();
-                            let _ = window.show();
-                            let _ = window.set_focus();
-                        }
+                        show_main_window_internal(tray.app_handle());
                     }
                 })
                 .build(app)?;
@@ -222,7 +500,9 @@ pub fn run() {
                     let _ = window.set_size(Size::Logical(LogicalSize::new(w, h)));
                     let _ = window.center();
                 }
-                let _ = window.show();
+                if !start_in_background {
+                    let _ = window.show();
+                }
             }
 
             let _ = WebviewWindowBuilder::new(
@@ -247,6 +527,9 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
+                if ALLOW_EXIT.load(Ordering::SeqCst) {
+                    return;
+                }
                 api.prevent_close();
                 let _ = window.hide();
             }
@@ -255,6 +538,11 @@ pub fn run() {
             app_info,
             take_pending_toast,
             focus_main_account,
+            show_quick_add_account_window,
+            hide_quick_add_account_window,
+            window_minimize,
+            window_toggle_maximize,
+            window_close,
             commands::get_dashboard_summary,
             commands::list_profiles,
             commands::create_profile,
@@ -273,8 +561,15 @@ pub fn run() {
             commands::list_notifications,
             commands::acknowledge_notification
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|_app_handle, event| {
+            if let RunEvent::ExitRequested { api, .. } = event
+                && !ALLOW_EXIT.load(Ordering::SeqCst)
+            {
+                api.prevent_exit();
+            }
+        });
 }
 
 #[cfg(test)]

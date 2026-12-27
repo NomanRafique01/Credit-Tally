@@ -2,7 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { KpiMetrics } from "../components/KpiStrip";
 import type { RenewalTimelineItem } from "../components/RenewalTimelineCard";
-import { buildCalendarRenewalEvents } from "./calendarUtils";
+import { buildCalendarRenewalEvents, computeRenewalProgress } from "./calendarUtils";
 import { formatRenewalCountdown } from "./creditFormatters";
 import type { UpcomingRenewalSummary } from "./dashboardFormatters";
 import { formatDateTime12Hr } from "./timeUtils";
@@ -36,18 +36,6 @@ const EMPTY_SUMMARY: DashboardSummary = {
   upcoming_count: 0,
   overdue_count: 0,
 };
-
-function formatShortDate(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
-    return iso;
-  }
-  return date.toLocaleDateString(undefined, {
-    month: "short",
-    day: "2-digit",
-    year: "numeric",
-  });
-}
 
 function daysUntil(iso: string, now = new Date()): number {
   const target = new Date(iso);
@@ -130,6 +118,7 @@ export function useTallyData() {
       entriesByProfile.set(entry.profile_id, list);
     }
 
+    const notifiedEntryIds = new Set(notifications.map((n) => n.entry_id));
     const groups = new Map<string, { platforms: Set<string>; renewed: Set<string> }>();
     for (const profile of profiles) {
       const key = profile.name.trim().toLowerCase() || String(profile.id);
@@ -142,7 +131,7 @@ export function useTallyData() {
       if (platform) {
         group.platforms.add(platform);
         const rowEntries = entriesByProfile.get(profile.id) ?? [];
-        if (rowEntries.some((e) => e.last_reset_at !== null)) {
+        if (rowEntries.some((e) => e.last_reset_at !== null || notifiedEntryIds.has(e.id))) {
           group.renewed.add(platform);
         }
       }
@@ -165,7 +154,7 @@ export function useTallyData() {
       pendingAccounts,
       renewedAccounts,
     };
-  }, [profiles, entries]);
+  }, [profiles, entries, notifications]);
 
   const upcomingRenewal: UpcomingRenewalSummary | null = useMemo(() => {
     const now = new Date();
@@ -176,9 +165,10 @@ export function useTallyData() {
     const next = events[0];
     const iso = next.resetDate.toISOString();
     return {
+      profileId: next.profileId,
       accountName: `${next.profileName} · ${next.platform}`,
       daysUntilRenewal: daysUntil(iso, now),
-      renewalDateLabel: formatShortDate(iso),
+      renewalDateLabel: formatDateTime12Hr(iso),
     };
   }, [profiles, entries]);
 
@@ -213,12 +203,14 @@ export function useTallyData() {
       pinnedEntryIds.add(entry.id);
       renewedTodayItems.push({
         id: `recent-${entry.id}`,
+        profileId: entry.profile_id,
         accountName: profile?.name.trim() || `Account #${entry.profile_id}`,
         platform: profile?.provider.trim() || entry.label || "General",
         dateLabel: formatDateTime12Hr(entry.last_reset_at!),
         countdownLabel: "Renewed today",
         statusLabel: "Renewed",
         state: "completed",
+        progressPct: 100,
       });
     }
 
@@ -237,18 +229,31 @@ export function useTallyData() {
         statusLabel = "Overdue";
       }
 
+      const profile = profileMap.get(ev.profileId);
+      const startIso = ev.entry?.last_reset_at ?? profile?.created_at ?? null;
+      const startDate = startIso ? new Date(startIso) : null;
+      const { progressPct } = computeRenewalProgress({
+        startDate,
+        targetDate: ev.resetDate,
+        now,
+        isRenewed: false,
+        customIntervalDays: ev.entry?.custom_interval_days ?? null,
+      });
+
       return {
         id: ev.id,
+        profileId: ev.profileId,
         accountName: ev.profileName,
         platform: ev.platform,
         dateLabel: formatDateTime12Hr(iso),
         countdownLabel: formatRenewalCountdown(iso, now),
         statusLabel,
         state,
+        progressPct,
       };
     });
 
-    return [...renewedTodayItems, ...upcomingItems].slice(0, 8);
+    return [...renewedTodayItems, ...upcomingItems];
   }, [profiles, entries]);
 
   const saveProfile = useCallback(

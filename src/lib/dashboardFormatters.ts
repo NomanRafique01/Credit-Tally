@@ -1,4 +1,5 @@
 export type UpcomingRenewalSummary = {
+  profileId?: number;
   accountName: string;
   daysUntilRenewal: number;
   renewalDateLabel: string;

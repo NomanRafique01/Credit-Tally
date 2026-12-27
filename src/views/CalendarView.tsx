@@ -31,22 +31,6 @@ function formatResetTime(date: Date): string {
   return formatTime12Hr(date);
 }
 
-function formatCadenceLabel(entry: CreditEntry | null): string {
-  if (!entry) return "Monthly cycle";
-  switch (entry.renewal_cadence) {
-    case "daily":
-      return "Daily";
-    case "weekly":
-      return "Weekly";
-    case "monthly":
-      return "Monthly";
-    case "custom_days":
-      return entry.custom_interval_days ? `Every ${entry.custom_interval_days}d` : "Custom cycle";
-    case "one_time":
-      return "One-time";
-  }
-}
-
 export function CalendarView({ profiles, entries }: CalendarViewProps) {
   const [today, setToday] = useState(() => new Date());
   const [cursor, setCursor] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
@@ -403,9 +387,7 @@ export function CalendarView({ profiles, entries }: CalendarViewProps) {
                           <strong>{ev.profileName}</strong>
                           <span className="calendar-detail-platform">{ev.platform}</span>
                         </div>
-                        <div className="calendar-detail-meta">
-                          {formatResetTime(ev.resetDate)} · {formatCadenceLabel(ev.entry)}
-                        </div>
+                        <div className="calendar-detail-meta">{formatResetTime(ev.resetDate)}</div>
                       </div>
                     </div>
 

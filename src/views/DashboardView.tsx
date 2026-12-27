@@ -14,8 +14,9 @@ type DashboardViewProps = {
   kpiMetrics: KpiMetrics;
   upcomingRenewal: UpcomingRenewalSummary | null;
   timelineItems: RenewalTimelineItem[];
-  onNavigateAccounts: (filter?: AccountFilter, search?: string) => void;
-  onNavigateCalendar: () => void;
+  onNavigateAccounts: (filter?: AccountFilter, search?: string, selectedProfileId?: number | null) => void;
+  onNavigateCalendar?: () => void;
+  onDismissOverduePlatform?: (profileId: number) => void;
 };
 
 export function DashboardView({
@@ -24,7 +25,7 @@ export function DashboardView({
   upcomingRenewal,
   timelineItems,
   onNavigateAccounts,
-  onNavigateCalendar,
+  onDismissOverduePlatform,
 }: DashboardViewProps) {
   return (
     <>
@@ -40,7 +41,7 @@ export function DashboardView({
       <ReminderCallout
         upcoming={upcomingRenewal}
         onViewDetails={() => {
-          onNavigateAccounts("all");
+          onNavigateAccounts("all", "", upcomingRenewal?.profileId ?? null);
         }}
       />
 
@@ -55,7 +56,18 @@ export function DashboardView({
           renewedAccounts={kpiMetrics.renewedAccounts}
           onSelectAccountState={(state) => onNavigateAccounts(state)}
         />
-        <RenewalTimelineCard items={timelineItems} onViewCalendar={onNavigateCalendar} />
+        <RenewalTimelineCard
+          items={timelineItems}
+          onDismissOverdue={
+            onDismissOverduePlatform
+              ? (item) => {
+                  if (item.profileId != null) {
+                    onDismissOverduePlatform(item.profileId);
+                  }
+                }
+              : undefined
+          }
+        />
       </div>
     </>
   );

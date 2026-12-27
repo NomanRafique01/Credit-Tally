@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import appIconUrl from "./assets/app-icon.png";
@@ -40,6 +41,7 @@ function App() {
   const [activeNav, setActiveNav] = useState<TallyNavItem>("Dashboard");
   const [profilesFilter, setProfilesFilter] = useState<AccountFilter>("all");
   const [profilesSearch, setProfilesSearch] = useState("");
+  const [initialSelectedProfileId, setInitialSelectedProfileId] = useState<number | null>(null);
   const [renewalBanners, setRenewalBanners] = useState<RenewalBannerItem[]>([]);
   const [notificationHistory, setNotificationHistory] = useState<NotificationHistoryItem[]>(() =>
     loadNotificationHistory(),
@@ -262,9 +264,10 @@ function App() {
     [profiles, pushRenewalBanner, resetEntry],
   );
 
-  function openProfiles(filter: AccountFilter = "all", search = "") {
+  function openProfiles(filter: AccountFilter = "all", search = "", selectedProfileId: number | null = null) {
     setProfilesFilter(filter);
     setProfilesSearch(search);
+    setInitialSelectedProfileId(selectedProfileId);
     setActiveNav("Accounts");
   }
 
@@ -325,15 +328,24 @@ function App() {
       <div className="main-column">
         <header className="window-titlebar">
           <div className="window-drag-region" data-tauri-drag-region />
-          <div className="window-controls">
+          <div className="window-controls" onPointerDown={(e) => e.stopPropagation()}>
             <button
               type="button"
               className="window-control-btn"
               aria-label="Minimize window"
+              title="Minimize"
               onClick={() => {
-                void getCurrentWindow()
-                  .minimize()
-                  .catch(() => undefined);
+                if (isTauriRuntime()) {
+                  void invoke("window_minimize").catch(() =>
+                    getCurrentWindow()
+                      .minimize()
+                      .catch(() => undefined),
+                  );
+                } else {
+                  void getCurrentWindow()
+                    .minimize()
+                    .catch(() => undefined);
+                }
               }}
             >
               <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
@@ -344,10 +356,19 @@ function App() {
               type="button"
               className="window-control-btn"
               aria-label="Maximize or restore window"
+              title="Maximize / Restore"
               onClick={() => {
-                void getCurrentWindow()
-                  .toggleMaximize()
-                  .catch(() => undefined);
+                if (isTauriRuntime()) {
+                  void invoke("window_toggle_maximize").catch(() =>
+                    getCurrentWindow()
+                      .toggleMaximize()
+                      .catch(() => undefined),
+                  );
+                } else {
+                  void getCurrentWindow()
+                    .toggleMaximize()
+                    .catch(() => undefined);
+                }
               }}
             >
               <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
@@ -366,10 +387,19 @@ function App() {
               type="button"
               className="window-control-btn is-close"
               aria-label="Close window"
+              title="Close to tray"
               onClick={() => {
-                void getCurrentWindow()
-                  .close()
-                  .catch(() => undefined);
+                if (isTauriRuntime()) {
+                  void invoke("window_close").catch(() =>
+                    getCurrentWindow()
+                      .close()
+                      .catch(() => undefined),
+                  );
+                } else {
+                  void getCurrentWindow()
+                    .close()
+                    .catch(() => undefined);
+                }
               }}
             >
               <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
@@ -404,13 +434,17 @@ function App() {
               timelineItems={timelineItems}
               onNavigateAccounts={openProfiles}
               onNavigateCalendar={() => setActiveNav("Calendar")}
+              onDismissOverduePlatform={(profileId) => void removeProfile([profileId])}
             />
           ) : activeNav === "Accounts" ? (
             <AccountsView
               profiles={profiles}
               entries={entries}
+              notifications={notifications}
               filter={profilesFilter}
               initialSearch={profilesSearch}
+              initialSelectedProfileId={initialSelectedProfileId}
+              onClearInitialSelection={() => setInitialSelectedProfileId(null)}
               onSearchChange={setProfilesSearch}
               onFilterChange={setProfilesFilter}
               onSaveProfile={saveProfile}

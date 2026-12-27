@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCalendarRenewalEvents, buildMonthGrid } from "./calendarUtils";
+import { buildCalendarRenewalEvents, buildMonthGrid, computeRenewalProgress } from "./calendarUtils";
 import type { CreditEntry, Profile } from "./ipc";
 
 function makeProfile(overrides: Partial<Profile>): Profile {
@@ -91,5 +91,40 @@ describe("calendarUtils", () => {
     expect(grid[32]).toBe(31);
     expect(grid[33]).toBeNull();
     expect(grid[34]).toBeNull();
+  });
+
+  it("computes day-by-day renewal progress from start to target date", () => {
+    const start = new Date("2026-12-01T00:00:00.000Z");
+    const target = new Date("2026-12-31T00:00:00.000Z");
+
+    expect(computeRenewalProgress({ startDate: start, targetDate: target, now: start })).toEqual({
+      progressPct: 0,
+      remainingLabel: "30d left",
+    });
+
+    expect(
+      computeRenewalProgress({
+        startDate: start,
+        targetDate: target,
+        now: new Date("2026-12-16T00:00:00.000Z"),
+      }),
+    ).toEqual({ progressPct: 50, remainingLabel: "15d left" });
+
+    expect(
+      computeRenewalProgress({
+        startDate: start,
+        targetDate: target,
+        now: new Date("2027-01-01T00:00:00.000Z"),
+      }),
+    ).toEqual({ progressPct: 100, remainingLabel: "Overdue" });
+
+    expect(
+      computeRenewalProgress({
+        startDate: start,
+        targetDate: target,
+        now: new Date("2026-12-16T00:00:00.000Z"),
+        isRenewed: true,
+      }),
+    ).toEqual({ progressPct: 100, remainingLabel: "Renewed" });
   });
 });

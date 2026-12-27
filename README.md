@@ -47,14 +47,14 @@
 
 Spreadsheets and manual reminders make it easy to miss when AI or cloud credits reset. Credit Tally keeps every account, quota, and renewal schedule in one fast, offline-first desktop workspace:
 
-| | Manual tracking | **Credit Tally** |
-|---|---|---|
-| Storage & privacy | Cloud notes / spreadsheets | **Local SQLite database on your machine** |
-| Accounts / sign-ups | Required | **None** |
-| Renewal alerts | Easy to miss | **Custom themed desktop toast + alert tones** |
-| Calendar view | Manual dates | **Automatic monthly renewal calendar** |
-| System footprint | Heavy browser tabs | **Lightweight Tauri 2 + Rust native shell (~3.8 MB installer)** |
-| Background presence | Closes with browser | **Runs quietly in the Windows system tray** |
+|                     | Manual tracking            | **Credit Tally**                                                |
+| ------------------- | -------------------------- | --------------------------------------------------------------- |
+| Storage & privacy   | Cloud notes / spreadsheets | **Local SQLite database on your machine**                       |
+| Accounts / sign-ups | Required                   | **None**                                                        |
+| Renewal alerts      | Easy to miss               | **Custom themed desktop toast + alert tones**                   |
+| Calendar view       | Manual dates               | **Automatic monthly renewal calendar**                          |
+| System footprint    | Heavy browser tabs         | **Lightweight Tauri 2 + Rust native shell (~3.8 MB installer)** |
+| Background presence | Closes with browser        | **Runs quietly in the Windows system tray**                     |
 
 ## Download
 
@@ -72,16 +72,19 @@ The latest Windows installer is available on the [releases page](https://github.
 ## Features
 
 ### Local-first & private
+
 - **100% local SQLite storage** — all profiles, credit entries, and reminder rules stay in your OS app-data directory
 - **Zero telemetry** — no cloud sync, no analytics, no external requests
 
 ### Credit & renewal tracking
+
 - **Dashboard overview** — live KPI strip, upcoming renewal callout, account state ring, platform breakdown, and renewal timeline
 - **Multi-platform accounts** — group credit quotas across providers (Cursor, Antigravity, Claude, OpenAI, Cloud APIs, and custom platforms)
 - **Flexible cadences** — daily, weekly, monthly, custom day intervals, or one-time schedules
 - **Renewal Calendar** — monthly grid with first-renewal highlights and per-day renewal schedules
 
 ### Custom desktop notifications
+
 - **Themed desktop toast** — frameless Prussian Blue notification banner positioned cleanly above the Windows taskbar
 - **In-app history** — deduplicated notification log with quick jump to the matching account and accurate sidebar count
 - **Custom alert tones** — built-in Web Audio notification chimes with sound toggle in Settings
@@ -91,19 +94,19 @@ The latest Windows installer is available on the [releases page](https://github.
 
 Pre-built packages are available for 64-bit Windows.
 
-| Package | Description | Download |
-|---|---|---|
+| Package                | Description                                                                   | Download                                                                                                             |
+| ---------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | **Installer** (`.exe`) | NSIS setup wizard with Start Menu shortcut, desktop shortcut, and uninstaller | [Download](https://github.com/NomanRafique01/Credit-Tally/releases/latest/download/Credit.Tally_0.1.0_x64-setup.exe) |
 
 ### System Requirements
 
-| Component | Minimum | Recommended |
-|---|---|---|
-| OS | Windows 10 (x64) | Windows 11 (x64) |
-| Runtime | Microsoft Edge WebView2 | Included on Windows 11 |
-| Memory | 2 GB RAM | 4 GB+ RAM |
-| Storage | 50 MB free | 100 MB free |
-| Network | Not required | Not required |
+| Component | Minimum                 | Recommended            |
+| --------- | ----------------------- | ---------------------- |
+| OS        | Windows 10 (x64)        | Windows 11 (x64)       |
+| Runtime   | Microsoft Edge WebView2 | Included on Windows 11 |
+| Memory    | 2 GB RAM                | 4 GB+ RAM              |
+| Storage   | 50 MB free              | 100 MB free            |
+| Network   | Not required            | Not required           |
 
 ## Development
 

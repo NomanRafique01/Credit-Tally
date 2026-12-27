@@ -29,8 +29,6 @@ export function AccountStateRingCard({ pendingAccounts, renewedAccounts }: Accou
   const pendingArc = Math.max(0, ring.pendingSegmentLength - gap);
   const renewedArc = Math.max(0, ring.renewedSegmentLength - gap);
 
-  const headerStatus = ring.total === 0 ? null : pending === 0 ? "All renewed" : `${pending} due`;
-
   return (
     <section className="dashboard-card account-state-card" aria-labelledby="account-state-title">
       <div className="dashboard-card-header">
@@ -43,9 +41,6 @@ export function AccountStateRingCard({ pendingAccounts, renewedAccounts }: Accou
             <p>Renewal status</p>
           </div>
         </div>
-        {headerStatus ? (
-          <span className={`asr-status-badge ${pending === 0 ? "is-complete" : ""}`}>{headerStatus}</span>
-        ) : null}
       </div>
 
       <div className="asr-body">

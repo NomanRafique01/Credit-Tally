@@ -1000,9 +1000,57 @@ button:focus-visible {
   min-height: 0;
   gap: 12px;
   margin: 0;
-  padding: 0 2px 0 0;
+  padding: 0 6px 0 0;
   overflow-y: auto;
   list-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+
+.timeline-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.timeline-list::-webkit-scrollbar-track {
+  border-radius: 999px;
+  background: var(--color-border-subtle);
+}
+
+.timeline-list::-webkit-scrollbar-thumb {
+  border: 0;
+  border-radius: 999px;
+  background-color: var(--color-border-strong);
+}
+
+.timeline-list::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-primary);
+}
+
+.timeline-progress-track {
+  width: 100%;
+  height: 4px;
+  margin-top: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-border-subtle);
+}
+
+.timeline-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.timeline-progress-upcoming {
+  background: var(--color-primary);
+}
+
+.timeline-progress-completed {
+  background: var(--color-kpi-green-icon);
+}
+
+.timeline-progress-overdue {
+  background: var(--color-danger);
 }
 
 .timeline-item {
@@ -1100,6 +1148,41 @@ button:focus-visible {
   font-size: var(--font-size-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.timeline-item-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.timeline-dismiss-btn,
+.account-renewal-dismiss-btn {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--color-text-secondary);
+  background: var(--color-surface);
+  cursor: pointer;
+  transition:
+    color 150ms ease,
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+.timeline-dismiss-btn:hover,
+.account-renewal-dismiss-btn:hover {
+  border-color: var(--color-danger-border);
+  color: var(--color-danger);
+  background: var(--color-danger-bg);
 }
 
 .timeline-pill {
@@ -1492,6 +1575,8 @@ h2 {
 }
 
 .window-titlebar {
+  position: relative;
+  z-index: 10;
   display: flex;
   height: 32px;
   flex-shrink: 0;
@@ -1530,6 +1615,10 @@ h2 {
   transition:
     background-color 120ms ease,
     color 120ms ease;
+}
+
+.window-control-btn svg {
+  pointer-events: none;
 }
 
 .window-control-btn:hover {
@@ -3030,6 +3119,20 @@ h2 {
   color: var(--color-text-primary);
 }
 
+.account-renewal-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.account-renewal-remaining {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-primary-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .account-renewal-time {
   font-size: 11px;
   color: var(--color-text-secondary);
@@ -3188,8 +3291,7 @@ h2 {
 }
 
 .card-platform-pill.is-renewed {
-  border: 1.5px solid var(--tone-fg, var(--color-primary));
-  box-shadow: 0 0 0 1px var(--tone-border, transparent);
+  border: 1.5px solid var(--tone-fg, var(--color-accent));
 }
 
 .platform-renewed-check {
@@ -3224,6 +3326,76 @@ h2 {
 .icon-picker-section {
   display: grid;
   gap: 8px;
+}
+
+.schedule-mode-tabs {
+  display: inline-flex;
+  gap: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 2px;
+  background: var(--color-bg);
+}
+
+.schedule-mode-tab {
+  border: 0;
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease;
+}
+
+.schedule-mode-tab.is-active {
+  color: var(--color-primary-text);
+  background: var(--color-surface);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.duration-inputs-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.duration-input-cell {
+  display: grid;
+  gap: 4px;
+}
+
+.duration-input-cell span {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.duration-input-cell input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+}
+
+.duration-input-cell input:focus {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.duration-preview-hint {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-primary-text);
+  font-variant-numeric: tabular-nums;
 }
 
 .icon-picker-label {
@@ -4558,4 +4730,148 @@ html[data-window="toast"] #root {
   font-size: 12.5px;
   line-height: 1.45;
   color: var(--color-text-secondary);
+}
+
+/* ==========================================================================
+   Quick Add Account Floating Window (Alt + A)
+   ========================================================================== */
+:root[data-window="quick-add-account"],
+html[data-window="quick-add-account"],
+html[data-window="quick-add-account"] body,
+html[data-window="quick-add-account"] #root {
+  background: transparent !important;
+  background-color: transparent !important;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.quick-account-window {
+  width: 100vw;
+  height: 100vh;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  background: transparent !important;
+}
+
+.quick-account-card {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 16px;
+  box-shadow: none;
+  overflow: hidden;
+}
+
+.quick-account-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--color-bg);
+  border-bottom: 1px solid var(--color-border);
+  cursor: grab;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.quick-account-card__header:active {
+  cursor: grabbing;
+}
+
+.quick-account-card__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.quick-account-card__logo {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  object-fit: cover;
+}
+
+.quick-account-card__title {
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.quick-account-card__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.quick-account-card__save {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+.quick-account-card__close {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: 16px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.quick-account-card__close:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text-primary);
+}
+
+.quick-account-card__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scroll-behavior: smooth;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+  padding: 12px 14px 14px;
+  gap: 10px;
+}
+
+.quick-account-card__body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.quick-account-card__body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.quick-account-card__body::-webkit-scrollbar-thumb {
+  background: var(--color-border-strong);
+  border-radius: 999px;
+}
+
+.quick-account-card__body .modal-calendar-view {
+  gap: 10px;
+}
+
+.quick-account-card__body .modal-calendar-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.quick-account-card__body .modal-calendar-body {
+  padding: 10px;
 }

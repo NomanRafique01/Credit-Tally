@@ -41,8 +41,5 @@ installers/
 .env.*
 !.env.example
 
-# Environment-provided agent skills; project memory remains trackable
-.agents/agents/
-.agents/skills/
-.agents/AGENTS.md
-.agents/skills.json
+# Local AI agent skills, rules, and memory artifacts
+.agents/

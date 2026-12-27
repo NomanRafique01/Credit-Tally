@@ -99,9 +99,8 @@ pub fn spawn_scheduler(app: AppHandle, signal: SchedulerSignal) {
                         let profiles = db.list_profiles(true).unwrap_or_default();
                         for item in &fired {
                             let entry = entries.iter().find(|e| e.id == item.entry_id);
-                            let profile = entry.and_then(|e| {
-                                profiles.iter().find(|p| p.id == e.profile_id)
-                            });
+                            let profile =
+                                entry.and_then(|e| profiles.iter().find(|p| p.id == e.profile_id));
                             let account_name = profile
                                 .map(|p| p.name.clone())
                                 .unwrap_or_else(|| "Account".to_string());

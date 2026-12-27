@@ -170,3 +170,65 @@ export function buildMonthGrid(year: number, month: number): Array<number | null
   }
   return cells;
 }
+
+export interface RenewalProgressResult {
+  progressPct: number;
+  remainingLabel: string;
+}
+
+/**
+ * Computes day-by-day elapsed renewal progress (0–100%) from cycle start to target date,
+ * plus a human-readable remaining time label.
+ */
+export function computeRenewalProgress(params: {
+  startDate: Date | null;
+  targetDate: Date | null;
+  now?: Date;
+  isRenewed?: boolean;
+  customIntervalDays?: number | null;
+}): RenewalProgressResult {
+  const { startDate, targetDate, now = new Date(), isRenewed = false, customIntervalDays = null } = params;
+
+  if (isRenewed) {
+    return { progressPct: 100, remainingLabel: "Renewed" };
+  }
+  if (!targetDate || Number.isNaN(targetDate.getTime())) {
+    return { progressPct: 0, remainingLabel: "Not scheduled" };
+  }
+
+  const nowMs = now.getTime();
+  const targetMs = targetDate.getTime();
+  const msLeft = targetMs - nowMs;
+
+  if (msLeft <= 0) {
+    return { progressPct: 100, remainingLabel: "Overdue" };
+  }
+
+  let effectiveStartMs: number;
+  if (startDate && !Number.isNaN(startDate.getTime()) && startDate.getTime() < targetMs) {
+    effectiveStartMs = startDate.getTime();
+  } else if (customIntervalDays && customIntervalDays > 0) {
+    effectiveStartMs = targetMs - customIntervalDays * 24 * 60 * 60 * 1000;
+  } else {
+    const fallbackStart = new Date(targetDate);
+    fallbackStart.setMonth(fallbackStart.getMonth() - 1);
+    effectiveStartMs = fallbackStart.getTime();
+  }
+
+  const totalMs = Math.max(1, targetMs - effectiveStartMs);
+  const elapsedMs = Math.max(0, nowMs - effectiveStartMs);
+  const rawPct = Math.round((elapsedMs / totalMs) * 100);
+  const progressPct = elapsedMs > 0 ? Math.max(2, Math.min(99, rawPct)) : 0;
+
+  let remainingLabel: string;
+  if (msLeft < 24 * 60 * 60 * 1000) {
+    const hours = Math.floor(msLeft / (60 * 60 * 1000));
+    const mins = Math.max(1, Math.floor((msLeft % (60 * 60 * 1000)) / (60 * 1000)));
+    remainingLabel = hours > 0 ? `${hours}h ${mins}m left` : `${mins}m left`;
+  } else {
+    const days = Math.ceil(msLeft / (24 * 60 * 60 * 1000));
+    remainingLabel = `${days}d left`;
+  }
+
+  return { progressPct, remainingLabel };
+}

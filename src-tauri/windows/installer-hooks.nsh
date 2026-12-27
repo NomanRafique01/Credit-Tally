@@ -69,6 +69,11 @@ ShowUninstDetails nevershow
   ${EndIf}
 
   !insertmacro _CreditTallyRefreshIconCache
+
+  ; Register Credit Tally to start silently in the system tray on Windows login
+  ; so the Alt+A global hotkey and renewal scheduler work even before opening the app.
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Credit Tally" '"$INSTDIR\tally-desktop.exe" --background'
+  Exec '"$INSTDIR\tally-desktop.exe" --background'
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
@@ -77,6 +82,7 @@ ShowUninstDetails nevershow
   DetailPrint "Stopping running Credit Tally instances..."
   nsExec::Exec 'taskkill /F /IM "tally-desktop.exe" /T'
   nsExec::Exec 'taskkill /F /IM "Credit Tally.exe" /T'
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Credit Tally"
   !insertmacro _CreditTallyPurgeShortcuts
   DetailPrint "Removing Credit Tally..."
 !macroend

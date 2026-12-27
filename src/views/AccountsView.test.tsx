@@ -133,4 +133,77 @@ describe("AccountsView", () => {
       provider: "Cursor",
     });
   });
+
+  it("excludes platforms already saved on the account from the platform selector when editing", async () => {
+    const user = userEvent.setup();
+    const profiles = [
+      makeProfile({ id: 1, name: "nomi", provider: "Claude Code" }),
+      makeProfile({ id: 2, name: "nomi", provider: "Antigravity" }),
+      makeProfile({ id: 3, name: "nomi", provider: "Muse" }),
+    ];
+
+    render(
+      <AccountsView
+        profiles={profiles}
+        entries={[]}
+        filter="all"
+        onFilterChange={vi.fn()}
+        onSaveProfile={vi.fn()}
+        onDeleteProfile={vi.fn()}
+        onSaveEntry={vi.fn()}
+        onLogUsage={vi.fn()}
+        onResetEntry={vi.fn()}
+        onDeleteEntry={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: /^Edit$/i }));
+    await user.click(screen.getByRole("button", { name: /Claude Code/i }));
+
+    const listbox = screen.getByRole("listbox", { name: /Available platforms/i });
+    expect(listbox.textContent).toContain("Claude Code");
+    expect(listbox.textContent).toContain("Cursor");
+    expect(listbox.textContent).not.toContain("Antigravity");
+    expect(listbox.textContent).not.toContain("Muse");
+  });
+
+  it("supports relative Duration (days, hours, minutes) mode and schedules next_reset_at", async () => {
+    const user = userEvent.setup();
+    const savedProfile = makeProfile({ id: 77, name: "DurationAcct", provider: "Antigravity" });
+    const onSaveProfile = vi.fn().mockResolvedValue(savedProfile);
+    const onSaveEntry = vi.fn().mockResolvedValue(makeEntry({ profile_id: 77 }));
+
+    render(
+      <AccountsView
+        profiles={[]}
+        entries={[]}
+        filter="all"
+        onFilterChange={vi.fn()}
+        onSaveProfile={onSaveProfile}
+        onDeleteProfile={vi.fn()}
+        onSaveEntry={onSaveEntry}
+        onLogUsage={vi.fn()}
+        onResetEntry={vi.fn()}
+        onDeleteEntry={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getAllByRole("button", { name: /Add Account/i })[0]);
+    await user.type(screen.getByPlaceholderText(/e\.g\./i), "DurationAcct");
+
+    await user.click(screen.getByRole("tab", { name: /Duration/i }));
+    await user.type(screen.getByLabelText("Duration days"), "2");
+    await user.type(screen.getByLabelText("Duration hours"), "22");
+    await user.type(screen.getByLabelText("Duration minutes"), "34");
+
+    const beforeSave = Date.now();
+    await user.click(screen.getByRole("button", { name: /Save Account/i }));
+
+    expect(onSaveProfile).toHaveBeenCalledTimes(1);
+    expect(onSaveEntry).toHaveBeenCalledTimes(1);
+    const savedReset = new Date(onSaveEntry.mock.calls[0][0].next_reset_at).getTime();
+    const expectedMs = ((2 * 24 + 22) * 60 + 34) * 60_000;
+    expect(savedReset - beforeSave).toBeGreaterThanOrEqual(expectedMs - 5000);
+    expect(savedReset - beforeSave).toBeLessThanOrEqual(expectedMs + 10_000);
+  });
 });
